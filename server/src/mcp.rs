@@ -747,7 +747,8 @@ mod tests {
             );
         }
         cap_sessions(&mut sessions);
-        assert_eq!(sessions.len(), MCP_SESSION_CAP);
+        // Pre-insert cap: leaves room for the session about to be inserted.
+        assert_eq!(sessions.len(), MCP_SESSION_CAP - 1);
         assert!(!sessions.contains_key("s0"));
     }
 }
