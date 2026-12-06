@@ -161,6 +161,7 @@ pub enum RelayEvent {
 pub struct Pending {
     pub tx: oneshot::Sender<RelayEvent>,
     pub device_id: String,
+    pub link_id: String,
     pub request_id: String,
     pub deadline_ms: i64,
     pub tool: String,

@@ -246,3 +246,76 @@ async fn selections_and_devices() {
 fn admin_hash_is_not_the_plain_token() {
     assert_ne!(sha256(ADMIN.as_bytes()).to_vec(), ADMIN.as_bytes().to_vec());
 }
+
+#[tokio::test]
+async fn mcp_delete_requires_auth_and_get_is_405() {
+    let (addr, _state, handle) = start().await;
+    let client = reqwest::Client::new();
+
+    let unauth = client
+        .delete(format!("http://{addr}/mcp"))
+        .header("mcp-session-id", "whatever")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauth.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+    let authed = client
+        .delete(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .header("mcp-session-id", "whatever")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(authed.status(), reqwest::StatusCode::OK);
+
+    let get = client
+        .get(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(get.status(), reqwest::StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(
+        get.headers().get("allow").unwrap().to_str().unwrap(),
+        "POST, DELETE"
+    );
+    handle.abort();
+}
+
+#[tokio::test]
+async fn invalid_argument_keeps_locked_code() {
+    let (addr, _state, handle) = start().await;
+    let client = reqwest::Client::new();
+    let sid = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .json(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}))
+        .send()
+        .await
+        .unwrap()
+        .headers()
+        .get("mcp-session-id")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+
+    let res: Value = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .header("mcp-session-id", sid)
+        .json(&json!({
+            "jsonrpc":"2.0","id":2,"method":"tools/call",
+            "params":{"name":"run","arguments":{}}
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let message = res["error"]["message"].as_str().unwrap();
+    assert!(message.starts_with("INVALID_ARGUMENT: "), "{message}");
+    handle.abort();
+}

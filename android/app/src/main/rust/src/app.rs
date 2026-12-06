@@ -32,6 +32,8 @@ pub struct RelayApp {
 
     pub update_check: UpdateCheck,
     pub update_rx: Option<mpsc::Receiver<UpdateCheck>>,
+
+    theme_applied: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -46,7 +48,13 @@ pub enum UpdateCheck {
 
 impl RelayApp {
     pub fn new(settings_dir: PathBuf) -> Self {
-        let settings = Settings::load(&settings_dir);
+        let mut settings = Settings::load(&settings_dir);
+        // The relay thread only starts on an explicit Connect. After a process
+        // restart nothing is connected, so persisted "on" would lie in the UI.
+        if settings.connect_enabled {
+            settings.connect_enabled = false;
+            let _ = settings.save(&settings_dir);
+        }
         let connect_enabled = Arc::new(AtomicBool::new(settings.connect_enabled));
         RelayApp {
             settings_dir,
@@ -63,6 +71,7 @@ impl RelayApp {
             ev_rx: None,
             update_check: UpdateCheck::Idle,
             update_rx: None,
+            theme_applied: false,
         }
     }
 
@@ -93,6 +102,14 @@ impl RelayApp {
                         idle = true;
                     }
                     self.push_notice(msg);
+                }
+                RelayEvent::Error(msg) => {
+                    // Fatal link error: stop reconnect and tell the user why.
+                    self.push_notice(msg);
+                    self.conn = ConnStatus::Offline;
+                    self.settings.connect_enabled = false;
+                    self.connect_enabled.store(false, Ordering::SeqCst);
+                    let _ = self.save_settings();
                 }
             }
         }
@@ -134,7 +151,10 @@ impl RelayApp {
     // --- rendering ---
 
     pub fn ui(&mut self, ctx: &egui::Context) {
-        ctx.set_visuals(egui::Visuals::dark());
+        if !self.theme_applied {
+            crate::theme::apply(ctx);
+            self.theme_applied = true;
+        }
         match self.screen {
             Screen::Home => self.home_ui(ctx),
             Screen::Settings => self.settings_ui(ctx),

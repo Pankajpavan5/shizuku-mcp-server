@@ -69,13 +69,28 @@ async fn login_get(headers: axum::http::HeaderMap) -> Response {
     dashboard::login_page(&headers)
 }
 
+/// Streamable HTTP has no server-to-client stream here: GET is 405, not 404.
+async fn mcp_get() -> Response {
+    let mut res = (StatusCode::METHOD_NOT_ALLOWED, "method not allowed").into_response();
+    res.headers_mut().insert(
+        axum::http::header::ALLOW,
+        HeaderValue::from_static("POST, DELETE"),
+    );
+    res
+}
+
 pub fn app(state: AppState) -> Router {
     Router::new()
         .route("/", get(index))
         .route("/health", get(health))
         .route("/healthz", get(health))
         .route("/version", get(version))
-        .route("/mcp", post(mcp::mcp_post).delete(mcp::mcp_delete))
+        .route(
+            "/mcp",
+            post(mcp::mcp_post)
+                .get(mcp_get)
+                .delete(mcp::mcp_delete),
+        )
         .route("/relay", get(relay::relay_upgrade))
         .route("/dashboard", get(dashboard::dashboard))
         .route(

@@ -263,9 +263,10 @@ android/
 
 ## UNVERIFIED assumptions
 
-**No local Android SDK, NDK, Rust toolchain, or network here. Not compiled.**
-The following are written to pinned APIs from memory and need CI verification;
-expect one or two fix rounds:
+**No Android device, Shizuku install, or ADB here. The APK compiles in CI
+(run `47644722069`) but has not been executed on a device.**
+The following are written to pinned APIs from memory and need on-device
+verification:
 
 1. **Crate-version API exactness** for egui 0.29 / egui-winit 0.29 /
    egui_glow 0.29 / winit 0.30.5 / glutin 0.32.1 / glow 0.14.1 / android-activity

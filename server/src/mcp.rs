@@ -12,7 +12,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::relay::request_frame;
 use crate::state::{
     bearer, ct_eq, now_ms, random_hex, sha256, AppState, RelayEvent, MAX_COMMAND_BYTES,
-    MAX_SCREENSHOT_BYTES,
+    MAX_SCREENSHOT_BYTES, MAX_STDERR, MAX_STDOUT,
 };
 
 const SESSION_HEADER: &str = "mcp-session-id";
@@ -114,9 +114,10 @@ pub async fn mcp_post(
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
             match call_tool(&state, &sid, name, &args).await {
                 Ok(result) => json_response(rpc_ok(id, result), None),
-                Err(e) if e.code == "INVALID_ARGUMENT" => {
-                    json_response(rpc_err(id, -32602, &e.message), None)
-                }
+                Err(e) if e.code == "INVALID_ARGUMENT" => json_response(
+                    rpc_err(id, -32602, &format!("{}: {}", e.code, e.message)),
+                    None,
+                ),
                 Err(e) => json_response(rpc_ok(id, tool_error(&e)), None),
             }
         }
@@ -125,6 +126,14 @@ pub async fn mcp_post(
 }
 
 pub async fn mcp_delete(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(token) = bearer(&headers) else {
+        state.audit("auth", "", "", "AUTH", "mcp delete: missing bearer");
+        return (StatusCode::UNAUTHORIZED, "missing mcp token").into_response();
+    };
+    if !ct_eq(&sha256(token.as_bytes()), &state.cfg.mcp_token_hash) {
+        state.audit("auth", "", "", "AUTH", "mcp delete: bad token");
+        return (StatusCode::UNAUTHORIZED, "bad mcp token").into_response();
+    }
     if let Some(sid) = headers
         .get(SESSION_HEADER)
         .and_then(|v| v.to_str().ok())
@@ -461,6 +470,7 @@ async fn dispatch(
             (None, true)
         } else {
             let sender = dev.tx.clone();
+            let link_id = dev.link_id.clone();
             if let Some(sender) = sender {
                 dev.busy_token = Some(request_id.clone());
                 d.pending.insert(
@@ -468,6 +478,7 @@ async fn dispatch(
                     crate::state::Pending {
                         tx,
                         device_id: device_id.to_string(),
+                        link_id,
                         request_id: request_id.clone(),
                         deadline_ms,
                         tool: tool.to_string(),
@@ -515,7 +526,8 @@ async fn dispatch(
         Ok(Ok(RelayEvent::Response(payload))) => {
             state.release_slot(device_id, &request_id);
             if payload.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
-                let result = payload.get("result").cloned().unwrap_or(Value::Null);
+                let mut result = payload.get("result").cloned().unwrap_or(Value::Null);
+                enforce_output_caps(&mut result);
                 let code = result
                     .get("code")
                     .and_then(|v| v.as_str())
@@ -535,6 +547,12 @@ async fn dispatch(
                     .and_then(|v| v.as_str())
                     .unwrap_or("device error");
                 finish(code, state);
+                // Timeout/partial-output case: keep what the device produced.
+                if let Some(result) = payload.get("result").filter(|v| !v.is_null()) {
+                    let mut result = result.clone();
+                    enforce_output_caps(&mut result);
+                    return Ok(result);
+                }
                 Err(ApiError::new(static_code(code), message))
             }
         }
@@ -553,6 +571,24 @@ async fn dispatch(
             state.release_slot(device_id, &request_id);
             finish("OUTCOME_UNKNOWN", state);
             Err(ApiError::new("OUTCOME_UNKNOWN", "no response before the deadline"))
+        }
+    }
+}
+
+/// Server-side backstop: a buggy or altered relay cannot push oversized text.
+fn enforce_output_caps(result: &mut Value) {
+    for (key, cap) in [("stdout", MAX_STDOUT), ("stderr", MAX_STDERR)] {
+        if let Some(text) = result.get_mut(key).and_then(|v| v.as_str()) {
+            if text.len() > cap {
+                let mut end = cap;
+                while end > 0 && !text.is_char_boundary(end) {
+                    end -= 1;
+                }
+                let mut cut = text[..end].to_string();
+                cut.push_str("\n[truncated by gateway]");
+                result[key] = Value::String(cut);
+                result["truncated"] = Value::Bool(true);
+            }
         }
     }
 }

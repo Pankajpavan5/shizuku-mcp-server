@@ -233,8 +233,8 @@ is read from the Actions page — this README does not assert it.
   Normal closes may carry no custom code.
 - `Shizuku.newProcess` is private in Shizuku 13.1.5; `ShizukuBridge.kt` calls it
   through Java reflection. Re-check that reflection point on a Shizuku API bump.
-- A device answer of `ok:false` with a partial `result` is ignored by the
-  server's `dispatch()`, so partial output is not returned to the MCP client.
+- A device answer of `ok:false` with a partial `result` is returned to the MCP
+  client; server-side `MAX_STDOUT`/`MAX_STDERR` truncation is the backstop.
 - Whether a tag push passes the `paths` filter in `android.yml` is unverified —
   check that the release exists after tagging. The release job publishes the
   debug-signed `app-debug.apk`.

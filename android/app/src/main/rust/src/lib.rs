@@ -13,6 +13,7 @@ mod protocol;
 mod relay;
 mod settings;
 mod shizuku;
+mod theme;
 mod update;
 
 use app::RelayApp;
@@ -22,7 +23,7 @@ use std::sync::Arc;
 
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
-use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use glutin::config::ConfigTemplateBuilder;
@@ -53,6 +54,7 @@ struct AndroidRelayApp {
     egui_state: Option<egui_winit::State>,
     gl: Option<Gl>,
     shizuku_tick: u32,
+    last_redraw: std::time::Instant,
 }
 
 impl AndroidRelayApp {
@@ -64,6 +66,7 @@ impl AndroidRelayApp {
             egui_state: None,
             gl: None,
             shizuku_tick: 0,
+            last_redraw: std::time::Instant::now(),
         }
     }
 
@@ -215,15 +218,23 @@ impl ApplicationHandler for AndroidRelayApp {
         // Drain relay events (all logic in Rust).
         self.app.drain_events();
 
-        // Periodically refresh Shizuku state.
+        // Refresh Shizuku state about every 30 s (250 ms repaint cadence).
         self.shizuku_tick = self.shizuku_tick.wrapping_add(1);
-        if self.shizuku_tick % 30 == 0 {
+        if self.shizuku_tick % 120 == 0 {
             self.app.refresh_shizuku();
         }
 
-        if let Some(w) = &self.window {
-            w.request_redraw();
+        // 4 FPS idle redraw: relay status and clocks stay fresh without
+        // burning the battery on a continuous 60 FPS loop.
+        if self.last_redraw.elapsed() >= std::time::Duration::from_millis(250) {
+            self.last_redraw = std::time::Instant::now();
+            if let Some(w) = &self.window {
+                w.request_redraw();
+            }
         }
+        event_loop.set_control_flow(ControlFlow::WaitUntil(
+            self.last_redraw + std::time::Duration::from_millis(250),
+        ));
     }
 }
 

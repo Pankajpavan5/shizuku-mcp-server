@@ -239,6 +239,8 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
                             "register" => { /* duplicate register ignored */ }
                             other => {
                                 state.audit("protocol", &device_id, "", "PROTOCOL", other);
+                                close(&mut socket, 1008, "unknown frame type").await;
+                                break;
                             }
                         }
                     }
@@ -344,7 +346,7 @@ fn mark_offline(
     let pending_keys: Vec<String> = d
         .pending
         .iter()
-        .filter(|(_, p)| p.device_id == device_id)
+        .filter(|(_, p)| p.device_id == device_id && p.link_id == link_id)
         .map(|(k, _)| k.clone())
         .collect();
     for key in pending_keys {

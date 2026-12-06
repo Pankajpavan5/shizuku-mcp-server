@@ -166,11 +166,12 @@ is 8.5.0.
 - `docs/PROTOCOL.md` `/health` sample omits `uptime_ms`; the code returns it.
   The endpoint table there also omits `/healthz`, `/assets/style.css`,
   `/favicon.ico`.
-- Device may answer `ok:false` with a partial `result` on `COMMAND_TIMEOUT`
-  (flagged in `android/README.md` for server review); server `dispatch()` reads
-  `result` only when `ok` is true, so partial output is dropped for the client.
+- Device may answer `ok:false` with a partial `result` on `COMMAND_TIMEOUT`;
+  the server returns that partial `result` and truncates `stdout`/`stderr` to
+  `MAX_STDOUT`/`MAX_STDERR` as a backstop.
 - `PUBLIC_BASE_URL` is read into `Config` and never used.
-- `RATE_LIMIT`, `RATE_WINDOW_MS`, `MAX_STDOUT`, `MAX_STDERR`, `PONG_WINDOW_MS`
-  in `state.rs` are declared but unused.
+- `RATE_LIMIT`, `RATE_WINDOW_MS` and `PONG_WINDOW_MS` in `state.rs` are
+  declared but unused (rate-limit literals live in `mcp.rs`;
+  `MAX_STDOUT`/`MAX_STDERR` are enforced).
 - Whether the `paths` filter in `android.yml` lets a pure tag push through is
   unverified; check the release exists after tagging.

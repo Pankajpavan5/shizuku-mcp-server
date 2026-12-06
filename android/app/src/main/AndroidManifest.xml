@@ -42,8 +42,8 @@
             android:foregroundServiceType="specialUse">
 
             <property
-                android:name="android.app.PROPERTY_FOREGROUND_SERVICE_TYPE"
-                android:value="specialUse" />
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="device relay: keeps an outbound WebSocket to the user's gateway" />
         </service>
 
         <!-- Shizuku provider (13.1.5). -->

@@ -49,6 +49,14 @@ pub enum RelayEvent {
     Devices(Vec<OnlineDevice>, bool),
     Shizuku(shizuku::ShizukuState),
     Notice(String),
+    Error(String),
+}
+
+/// Why one connection attempt ended. `Fatal` stops reconnecting and shows the
+/// reason; `Retryable` backs off and tries again.
+enum EndReason {
+    Retryable(String),
+    Fatal(String),
 }
 
 pub struct RelayConfig {
@@ -97,14 +105,32 @@ fn run(
         emit(&ev_tx, RelayEvent::Status(ConnStatus::Connecting));
         platform::update_service_status("connecting");
 
-        let _ = connect_once(
+        let started = std::time::Instant::now();
+        match connect_once(
             &config,
             &busy,
             &last_activity,
             ev_tx.clone(),
             &stop,
             &connect_enabled,
-        );
+        ) {
+            EndReason::Fatal(msg) => {
+                emit(&ev_tx, RelayEvent::Status(ConnStatus::Offline));
+                emit(&ev_tx, RelayEvent::Error(msg));
+                connect_enabled.store(false, Ordering::SeqCst);
+                platform::update_service_status("offline");
+                break;
+            }
+            EndReason::Retryable(msg) => {
+                if !msg.is_empty() {
+                    emit(&ev_tx, RelayEvent::Notice(msg));
+                }
+                // A session that lived long enough resets the backoff.
+                if started.elapsed() > Duration::from_secs(10) {
+                    backoff_ms = 1000;
+                }
+            }
+        }
 
         emit(&ev_tx, RelayEvent::Status(ConnStatus::Offline));
         platform::update_service_status("offline");
@@ -159,17 +185,28 @@ fn connect_once(
     ev_tx: mpsc::Sender<RelayEvent>,
     stop: &Arc<AtomicBool>,
     connect_enabled: &Arc<AtomicBool>,
-) -> Result<(), String> {
+) -> EndReason {
     // --- build authenticated upgrade request ---
-    let mut req = tungstenite::client::IntoClientRequest::into_client_request(config.url.clone())
-        .map_err(|e| format!("bad url: {e}"))?;
+    let mut req = match tungstenite::client::IntoClientRequest::into_client_request(config.url.clone()) {
+        Ok(req) => req,
+        Err(e) => return EndReason::Fatal(format!("bad url: {e}")),
+    };
     let auth = format!("Bearer {}", config.auth_key);
-    req.headers_mut().insert(
-        "authorization",
-        auth.parse().map_err(|_| "bad auth header".to_string())?,
-    );
+    match auth.parse() {
+        Ok(value) => {
+            req.headers_mut().insert("authorization", value);
+        }
+        Err(_) => return EndReason::Fatal("bad auth header".into()),
+    }
 
-    let (mut ws, _resp) = tungstenite::connect(req).map_err(sanitize_conn_err)?;
+    let (mut ws, _resp) = match tungstenite::connect(req) {
+        Ok(v) => v,
+        // Auth failures are decided at the handshake: retrying cannot help.
+        Err(tungstenite::Error::Http(resp)) => {
+            return EndReason::Fatal(format!("server rejected connection: HTTP {}", resp.status()));
+        }
+        Err(e) => return EndReason::Retryable(sanitize_conn_err(e)),
+    };
     // Short read timeout lets the same thread drain the response queue.
     set_read_timeout(&mut ws, Duration::from_millis(250));
 
@@ -233,11 +270,22 @@ fn connect_once(
             Ok(Message::Binary(_)) => {}
             Ok(Message::Ping(_)) => {} // tungstenite auto-pongs ws-level
             Ok(Message::Pong(_)) => {}
-            Ok(Message::Close(_)) => break,
+            Ok(Message::Close(frame)) => {
+                let code = frame.map(|f| f.code);
+                return match code {
+                    Some(4001) => EndReason::Fatal(
+                        "another connection took over this device id".into(),
+                    ),
+                    Some(1008) => EndReason::Fatal(
+                        "server rejected the link (auth or protocol)".into(),
+                    ),
+                    _ => EndReason::Retryable(String::new()),
+                };
+            }
             Ok(Message::Frame(_)) => {}
             Err(tungstenite::Error::Io(e))
                 if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => {}
-            Err(_) => break,
+            Err(e) => return EndReason::Retryable(e.to_string()),
         }
     }
 
@@ -252,7 +300,7 @@ fn connect_once(
     );
     let _ = ws.close(None);
     let _ = ws.flush();
-    Ok(())
+    EndReason::Retryable(String::new())
 }
 
 /// Read timeout on the underlying TCP stream; the TLS layer keeps partial
