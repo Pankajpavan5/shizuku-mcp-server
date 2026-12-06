@@ -12,7 +12,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::relay::request_frame;
 use crate::state::{
     bearer, ct_eq, now_ms, random_hex, sha256, AppState, RelayEvent, MAX_COMMAND_BYTES,
-    MAX_SCREENSHOT_BYTES, MAX_STDERR, MAX_STDOUT,
+    MAX_SCREENSHOT_BYTES, MAX_STDERR, MAX_STDOUT, RATE_LIMIT, RATE_WINDOW_MS,
 };
 
 const SESSION_HEADER: &str = "mcp-session-id";
@@ -455,12 +455,12 @@ async fn dispatch(
             while dev
                 .run_times
                 .front()
-                .map(|ts| now - *ts > 60_000)
+                .map(|ts| now - *ts > RATE_WINDOW_MS)
                 .unwrap_or(false)
             {
                 dev.run_times.pop_front();
             }
-            if dev.run_times.len() >= 30 {
+            if dev.run_times.len() >= RATE_LIMIT {
                 limited = true;
             } else {
                 dev.run_times.push_back(now);

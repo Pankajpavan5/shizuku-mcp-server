@@ -28,36 +28,36 @@ pub fn apply(ctx: &egui::Context) {
     v.override_text_color = Some(TEXT_PRIMARY);
     v.hyperlink_color = ACCENT;
     v.selection.bg_fill = ACCENT_SUBTLE;
-    v.selection.stroke = Stroke::new(1.0, ACCENT);
+    v.selection.stroke = Stroke::new(1.0_f32, ACCENT);
 
     v.widgets.noninteractive.bg_fill = BG_SURFACE;
     v.widgets.noninteractive.weak_bg_fill = BG_SURFACE;
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
-    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, TEXT_SECONDARY);
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER);
+    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, TEXT_SECONDARY);
     v.widgets.noninteractive.rounding = Rounding::same(8.0);
 
     v.widgets.inactive.bg_fill = BG_RAISED;
     v.widgets.inactive.weak_bg_fill = BG_RAISED;
-    v.widgets.inactive.bg_stroke = Stroke::new(1.0, BORDER);
-    v.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT_PRIMARY);
+    v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER);
+    v.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, TEXT_PRIMARY);
     v.widgets.inactive.rounding = Rounding::same(8.0);
 
     v.widgets.hovered.bg_fill = BG_HOVER;
     v.widgets.hovered.weak_bg_fill = BG_HOVER;
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0, ACCENT);
-    v.widgets.hovered.fg_stroke = Stroke::new(1.0, TEXT_PRIMARY);
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, ACCENT);
+    v.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, TEXT_PRIMARY);
     v.widgets.hovered.rounding = Rounding::same(8.0);
 
     v.widgets.active.bg_fill = ACCENT_SUBTLE;
     v.widgets.active.weak_bg_fill = ACCENT_PRESSED;
-    v.widgets.active.bg_stroke = Stroke::new(1.0, ACCENT);
-    v.widgets.active.fg_stroke = Stroke::new(1.0, TEXT_PRIMARY);
+    v.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT);
+    v.widgets.active.fg_stroke = Stroke::new(1.0_f32, TEXT_PRIMARY);
     v.widgets.active.rounding = Rounding::same(8.0);
 
     v.widgets.open.bg_fill = BG_SURFACE;
     v.widgets.open.weak_bg_fill = BG_SURFACE;
-    v.widgets.open.bg_stroke = Stroke::new(1.0, BORDER);
-    v.widgets.open.fg_stroke = Stroke::new(1.0, TEXT_MUTED);
+    v.widgets.open.bg_stroke = Stroke::new(1.0_f32, BORDER);
+    v.widgets.open.fg_stroke = Stroke::new(1.0_f32, TEXT_MUTED);
 
     let mut style = (*ctx.style()).clone();
     style.visuals = v;

@@ -273,12 +273,12 @@ fn connect_once(
             Ok(Message::Close(frame)) => {
                 let code = frame.map(|f| f.code);
                 return match code {
-                    Some(4001) => EndReason::Fatal(
-                        "another connection took over this device id".into(),
-                    ),
-                    Some(1008) => EndReason::Fatal(
-                        "server rejected the link (auth or protocol)".into(),
-                    ),
+                    Some(tungstenite::protocol::frame::coding::CloseCode::Library(4001)) => {
+                        EndReason::Fatal("another connection took over this device id".into())
+                    }
+                    Some(tungstenite::protocol::frame::coding::CloseCode::Policy) => {
+                        EndReason::Fatal("server rejected the link (auth or protocol)".into())
+                    }
                     _ => EndReason::Retryable(String::new()),
                 };
             }

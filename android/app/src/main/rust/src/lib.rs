@@ -214,7 +214,7 @@ impl ApplicationHandler for AndroidRelayApp {
         }
     }
 
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         // Drain relay events (all logic in Rust).
         self.app.drain_events();
 
