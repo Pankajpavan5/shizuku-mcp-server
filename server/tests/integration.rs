@@ -1,4 +1,5 @@
 use futures_util::{SinkExt, StreamExt};
+use reqwest::header::HeaderValue;
 use serde_json::{json, Value};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::Message;
@@ -561,6 +562,21 @@ async fn protocol_version_header_is_validated() {
         json!("unsupported protocol version")
     );
 
+    let non_utf8 = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .header("mcp-session-id", &sid)
+        .header("mcp-protocol-version", HeaderValue::from_bytes(b"\xff").unwrap())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(non_utf8.status(), reqwest::StatusCode::BAD_REQUEST);
+    let body: Value = non_utf8.json().await.unwrap();
+    assert_eq!(
+        body["error"]["message"],
+        json!("unsupported protocol version")
+    );
+
     let good = client
         .post(format!("http://{addr}/mcp"))
         .bearer_auth(MCP)
@@ -586,5 +602,16 @@ async fn response_notifications_get_accepted() {
         .await
         .unwrap();
     assert_eq!(res.status(), reqwest::StatusCode::ACCEPTED);
+
+    let bad_version = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .json(&json!({"jsonrpc":"1.0","result":{}}))
+        .send()
+        .await
+        .unwrap();
+    assert_ne!(bad_version.status(), reqwest::StatusCode::ACCEPTED);
+    let body: Value = bad_version.json().await.unwrap();
+    assert_eq!(body["error"]["code"], json!(-32600));
     handle.abort();
 }

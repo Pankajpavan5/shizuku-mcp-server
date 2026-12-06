@@ -123,7 +123,10 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
     let method = request.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let params = request.get("params").cloned().unwrap_or(Value::Null);
 
-    if method.is_empty() && (request.get("result").is_some() || request.get("error").is_some()) {
+    if method.is_empty()
+        && request.get("jsonrpc").and_then(|v| v.as_str()) == Some("2.0")
+        && (request.get("result").is_some() || request.get("error").is_some())
+    {
         return StatusCode::ACCEPTED.into_response();
     }
     if request.get("jsonrpc").and_then(|v| v.as_str()) != Some("2.0") || method.is_empty() {
@@ -183,17 +186,17 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
         )
             .into_response();
     }
-    if let Some(version) = headers
-        .get("mcp-protocol-version")
-        .and_then(|v| v.to_str().ok())
-    {
+    if let Some(version) = headers.get("mcp-protocol-version") {
         // Keep 2025-03-26 for clients that negotiated the old advertisement.
-        if version != "2025-06-18" && version != "2025-03-26" {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(rpc_err(id, -32600, "unsupported protocol version")),
-            )
-                .into_response();
+        match version.to_str() {
+            Ok("2025-06-18") | Ok("2025-03-26") => {}
+            _ => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(rpc_err(id, -32600, "unsupported protocol version")),
+                )
+                    .into_response();
+            }
         }
     }
 
