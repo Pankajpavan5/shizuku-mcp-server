@@ -72,7 +72,7 @@ codes: `-32700` parse, `-32600` invalid request, `-32601` method not found,
 |---|---|---|
 | `devices` | none | text JSON `{"devices":[{device_id,name,online,selected,model,app_version}]}` |
 | `device_info` | `device?` | text JSON with `android_version`, `sdk`, `model`, `manufacturer`, `abi`, `uptime_ms` |
-| `run` | `command` (required), `device?`, `timeout_ms?` | text JSON `RunResult` (`code`, `stdout`, `stderr`, `exit_code`, `duration_ms`, `truncated`, `encoding_lossy`, `outcome_unknown`); `isError: true` when `code` is `COMMAND_TIMEOUT` or `OUTCOME_UNKNOWN` |
+| `run` | `command` (required), `device?`, `timeout_ms?` | text JSON `RunResult` (`code`, `stdout`, `stderr`, `exit_code`, `duration_ms`, `truncated`, `encoding_lossy`, `outcome_unknown`); partial output on `COMMAND_TIMEOUT` returns as a normal result with `code` set; `isError: true` when the device reports an error with no partial result |
 | `screenshot` | `device?` | `image/png` content block plus a text block with `device_id`, `request_id`, `width`, `height`, `bytes` |
 
 Selection: one online device auto-selects; several online devices require
