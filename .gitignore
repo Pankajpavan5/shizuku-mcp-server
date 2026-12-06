@@ -1,0 +1,16 @@
+# Build output
+target/
+**/target/
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Local state
+.env
+*.log

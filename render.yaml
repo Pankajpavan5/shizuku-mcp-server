@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: shizuku-gateway
+    runtime: docker
+    plan: free
+    dockerContext: ./server
+    dockerfilePath: ./server/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: RELAY_TOKEN
+        sync: false
+      - key: MCP_TOKEN
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: HOST_WINDOW_MS
+        value: "120000"
+      - key: GITHUB_REPO
+        value: "Pankajpavan5/shizuku-mcp-server"
+      - key: APP_RELEASE_TAG
+        value: "v1.0"
+      - key: SERVER_BUILD
+        value: "dev"
