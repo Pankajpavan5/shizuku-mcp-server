@@ -1,0 +1,376 @@
+use std::time::Duration;
+
+use axum::extract::ws::{CloseFrame, Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+use crate::state::{
+    bearer, ct_eq, now_ms, random_hex, sha256, AppState, Device, DeviceInfo, RelayEvent,
+    OFFLINE_AFTER_MS, PING_EVERY_MS, PROTOCOL,
+};
+
+#[derive(Deserialize)]
+struct Frame {
+    #[serde(default)]
+    v: u32,
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    ts_ms: i64,
+    #[serde(default)]
+    payload: Value,
+}
+
+#[derive(Deserialize, Default)]
+struct RegisterPayload {
+    #[serde(default)]
+    device_id: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    app_version: String,
+    #[serde(default)]
+    protocol: u32,
+    #[serde(default)]
+    android_version: String,
+    #[serde(default)]
+    sdk: i32,
+    #[serde(default)]
+    model: String,
+    #[serde(default)]
+    manufacturer: String,
+    #[serde(default)]
+    abi: String,
+    #[serde(default)]
+    uptime_ms: i64,
+}
+
+pub async fn relay_upgrade(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ws: WebSocketUpgrade,
+) -> Response {
+    let Some(token) = bearer(&headers) else {
+        state.audit("auth", "", "", "AUTH", "relay: missing bearer");
+        return (StatusCode::UNAUTHORIZED, "missing relay token").into_response();
+    };
+    if !ct_eq(&sha256(token.as_bytes()), &state.cfg.relay_token_hash) {
+        state.audit("auth", "", "", "AUTH", "relay: bad token");
+        return (StatusCode::UNAUTHORIZED, "bad relay token").into_response();
+    }
+    ws.max_message_size(2 * 1024 * 1024)
+        .on_upgrade(move |socket| relay_loop(state, socket))
+}
+
+fn frame_json(kind: &str, id: &str, payload: Value) -> String {
+    json!({
+        "v": PROTOCOL,
+        "type": kind,
+        "id": id,
+        "ts_ms": now_ms(),
+        "payload": payload
+    })
+    .to_string()
+}
+
+async fn send_text(socket: &mut WebSocket, text: String) -> Result<(), ()> {
+    socket
+        .send(Message::Text(Utf8Bytes::from(text)))
+        .await
+        .map_err(|_| ())
+}
+
+async fn close(socket: &mut WebSocket, code: u16, reason: &str) {
+    let _ = socket
+        .send(Message::Close(Some(CloseFrame {
+            code,
+            reason: Utf8Bytes::from(reason.to_string()),
+        })))
+        .await;
+}
+
+fn parse(text: &str) -> Result<Frame, ()> {
+    serde_json::from_str::<Frame>(text).map_err(|_| ())
+}
+
+async fn relay_loop(state: AppState, mut socket: WebSocket) {
+    // 1. Wait for register inside 10 seconds.
+    let first = tokio::time::timeout(Duration::from_secs(10), socket.recv()).await;
+    let register = match first {
+        Ok(Some(Ok(Message::Text(text)))) => match parse(text.as_str()) {
+            Ok(frame) if frame.kind == "register" => frame,
+            _ => {
+                close(&mut socket, 1008, "register required").await;
+                return;
+            }
+        },
+        _ => {
+            close(&mut socket, 1008, "register timeout").await;
+            return;
+        }
+    };
+
+    let payload: RegisterPayload = serde_json::from_value(register.payload.clone()).unwrap_or_default();
+    if payload.device_id.trim().is_empty() || payload.protocol != PROTOCOL {
+        close(&mut socket, 1008, "bad register").await;
+        return;
+    }
+
+    let device_id = payload.device_id.trim().to_string();
+    let name = if payload.name.trim().is_empty() {
+        device_id.clone()
+    } else {
+        payload.name.trim().to_string()
+    };
+    let link_id = random_hex(8);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+
+    // 2. Insert or replace the device link.
+    let replaced_events: Vec<(tokio::sync::oneshot::Sender<RelayEvent>, i64, String)> = {
+        let mut d = state.data.lock().unwrap();
+        let mut old_events = Vec::new();
+        // Replace: the old link loses its commands.
+        let old_pending: Vec<String> = d
+            .pending
+            .iter()
+            .filter(|(_, p)| p.device_id == device_id)
+            .map(|(k, _)| k.clone())
+            .collect();
+        for key in old_pending {
+            if let Some(p) = d.pending.remove(&key) {
+                old_events.push((p.tx, p.deadline_ms, p.request_id));
+            }
+        }
+        let info = DeviceInfo {
+            android_version: payload.android_version,
+            sdk: payload.sdk,
+            model: payload.model,
+            manufacturer: payload.manufacturer,
+            abi: payload.abi,
+            uptime_ms: payload.uptime_ms,
+        };
+        let entry = Device {
+            device_id: device_id.clone(),
+            name: name.clone(),
+            app_version: payload.app_version.clone(),
+            info,
+            online: true,
+            link_id: link_id.clone(),
+            tx: Some(tx),
+            busy_token: None,
+            last_seen_ms: now_ms(),
+            connected_at_ms: now_ms(),
+            run_times: Default::default(),
+        };
+        d.devices.insert(device_id.clone(), entry);
+        old_events
+    };
+    for (sender, deadline, token) in replaced_events {
+        let _ = sender.send(RelayEvent::Disconnected);
+        spawn_release(state.clone(), device_id.clone(), token, deadline);
+    }
+    state.audit("relay", &device_id, "", "OK", "registered");
+
+    // 3. Snapshot + first ping immediately.
+    let (online, truncated) = state.online_snapshot();
+    let presence = frame_json(
+        "presence",
+        &random_hex(8),
+        json!({"online": online, "truncated": truncated}),
+    );
+    if send_text(&mut socket, presence).await.is_err() {
+        mark_offline(&state, &device_id, &link_id);
+        return;
+    }
+    let ping = frame_json(
+        "ping",
+        &random_hex(8),
+        json!({"online": online, "truncated": truncated}),
+    );
+    if send_text(&mut socket, ping).await.is_err() {
+        mark_offline(&state, &device_id, &link_id);
+        return;
+    }
+
+    // 4. Main loop.
+    let mut ticker = tokio::time::interval(Duration::from_millis(PING_EVERY_MS as u64));
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    ticker.tick().await; // consume the immediate tick
+    let mut last_pong = now_ms();
+
+    loop {
+        tokio::select! {
+            incoming = socket.recv() => {
+                match incoming {
+                    Some(Ok(Message::Text(text))) => {
+                        let Ok(frame) = parse(text.as_str()) else {
+                            state.audit("protocol", &device_id, "", "PROTOCOL", "bad json frame");
+                            close(&mut socket, 1008, "bad frame").await;
+                            break;
+                        };
+                        if frame.v != PROTOCOL {
+                            close(&mut socket, 1008, "bad protocol version").await;
+                            break;
+                        }
+                        match frame.kind.as_str() {
+                            "pong" => {
+                                last_pong = now_ms();
+                                touch(&state, &device_id, &link_id);
+                            }
+                            "response" => {
+                                touch(&state, &device_id, &link_id);
+                                route_response(&state, &device_id, frame.payload);
+                            }
+                            "disconnect" => {
+                                break;
+                            }
+                            "register" => { /* duplicate register ignored */ }
+                            other => {
+                                state.audit("protocol", &device_id, "", "PROTOCOL", other);
+                            }
+                        }
+                    }
+                    Some(Ok(Message::Ping(_))) | Some(Ok(Message::Pong(_))) | Some(Ok(Message::Binary(_))) => {
+                        last_pong = now_ms();
+                    }
+                    Some(Ok(Message::Close(_))) | None => break,
+                    Some(Err(_)) => break,
+                }
+            }
+            outbound = rx.recv() => {
+                match outbound {
+                    Some(text) => {
+                        if send_text(&mut socket, text).await.is_err() {
+                            break;
+                        }
+                    }
+                    None => break,
+                }
+            }
+            _ = ticker.tick() => {
+                if now_ms() - last_pong > OFFLINE_AFTER_MS {
+                    state.audit("relay", &device_id, "", "PROTOCOL", "pong timeout");
+                    close(&mut socket, 1008, "pong timeout").await;
+                    break;
+                }
+                let (online, truncated) = state.online_snapshot();
+                let frame = frame_json(
+                    "ping",
+                    &random_hex(8),
+                    json!({"online": online, "truncated": truncated}),
+                );
+                if send_text(&mut socket, frame).await.is_err() {
+                    break;
+                }
+            }
+        }
+    }
+
+    // 5. Teardown: offline, fail pending, release slots at their original deadline.
+    let events = mark_offline(&state, &device_id, &link_id);
+    for (sender, deadline, token) in events {
+        let _ = sender.send(RelayEvent::Disconnected);
+        spawn_release(state.clone(), device_id.clone(), token, deadline);
+    }
+    state.audit("relay", &device_id, "", "DEVICE_OFFLINE", "link closed");
+}
+
+fn touch(state: &AppState, device_id: &str, link_id: &str) {
+    let mut d = state.data.lock().unwrap();
+    if let Some(dev) = d.devices.get_mut(device_id) {
+        if dev.link_id == link_id {
+            dev.last_seen_ms = now_ms();
+            dev.online = true;
+        }
+    }
+}
+
+fn route_response(state: &AppState, device_id: &str, payload: Value) {
+    let request_id = payload
+        .get("request_id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if request_id.is_empty() {
+        state.audit("protocol", device_id, "", "PROTOCOL", "response without request_id");
+        return;
+    }
+    let pending = state.data.lock().unwrap().pending.remove(&request_id);
+    match pending {
+        Some(p) if p.device_id == device_id => {
+            let _ = p.tx.send(RelayEvent::Response(payload));
+        }
+        Some(p) => {
+            // Put it back: the response belongs to another device.
+            state.data.lock().unwrap().pending.insert(request_id.clone(), p);
+            state.audit("protocol", device_id, &request_id, "PROTOCOL", "stale response");
+        }
+        None => {
+            state.audit("protocol", device_id, &request_id, "PROTOCOL", "unknown response");
+        }
+    }
+}
+
+fn mark_offline(
+    state: &AppState,
+    device_id: &str,
+    link_id: &str,
+) -> Vec<(tokio::sync::oneshot::Sender<RelayEvent>, i64, String)> {
+    let mut d = state.data.lock().unwrap();
+    let mut events = Vec::new();
+    if let Some(dev) = d.devices.get_mut(device_id) {
+        if dev.link_id == link_id {
+            dev.online = false;
+            dev.tx = None;
+            dev.last_seen_ms = now_ms();
+        }
+    }
+    let pending_keys: Vec<String> = d
+        .pending
+        .iter()
+        .filter(|(_, p)| p.device_id == device_id)
+        .map(|(k, _)| k.clone())
+        .collect();
+    for key in pending_keys {
+        if let Some(p) = d.pending.remove(&key) {
+            events.push((p.tx, p.deadline_ms, p.request_id));
+        }
+    }
+    for session in d.mcp_sessions.values_mut() {
+        if session.selected.as_deref() == Some(device_id) {
+            session.selected = None;
+        }
+    }
+    events
+}
+
+pub fn spawn_release(state: AppState, device_id: String, token: String, deadline_ms: i64) {
+    tokio::spawn(async move {
+        let wait = (deadline_ms - now_ms()).max(0) as u64;
+        tokio::time::sleep(Duration::from_millis(wait)).await;
+        state.release_slot(&device_id, &token);
+    });
+}
+
+/// Build the request frame the device receives.
+pub fn request_frame(request_id: &str, tool: &str, command: Option<&str>, timeout_ms: u64) -> String {
+    let payload = match tool {
+        "run" => json!({
+            "request_id": request_id,
+            "tool": "run",
+            "command": command.unwrap_or(""),
+            "timeout_ms": timeout_ms
+        }),
+        _ => json!({
+            "request_id": request_id,
+            "tool": "screenshot",
+            "timeout_ms": timeout_ms
+        }),
+    };
+    frame_json("request", request_id, payload)
+}

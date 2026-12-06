@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard — Shizuku Gateway</title>
+<link rel="stylesheet" href="/assets/style.css">
+<style>
+  body { background: var(--bg); }
+  .dash { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+  .dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 18px; }
+  .dash-head h1 { font-size: 24px; margin: 6px 0 0; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 22px 0 30px; }
+  .stat { background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .stat b { display: block; font: 650 24px/1.2 var(--mono); }
+  .stat span { color: var(--muted); font-size: 12px; }
+  h2 { font-size: 15px; font-family: var(--mono); color: var(--muted); margin: 34px 0 10px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font: 600 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+  td { color: var(--text); }
+  tr:hover td { background: rgba(255,255,255,.015); }
+  .empty { color: var(--muted); text-align: center; padding: 22px; }
+  .mono { font-family: var(--mono); }
+  .logout { display: flex; gap: 10px; align-items: center; }
+  @media (max-width: 760px) { .stats { grid-template-columns: 1fr 1fr; } .table-wrap { overflow-x: auto; } }
+</style>
+</head>
+<body>
+<div class="dash">
+  <div class="dash-head">
+    <div>
+      <div class="eyebrow">Operator view</div>
+      <h1>Shizuku Gateway</h1>
+      <div class="sub mono">build {{BUILD}} · memory state only</div>
+    </div>
+    <form class="logout" method="post" action="/dashboard/logout">
+      <input type="hidden" name="csrf" value="{{CSRF}}">
+      <button class="btn" type="submit">Log out</button>
+    </form>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b>{{ONLINE}}</b><span>devices online</span></div>
+    <div class="stat"><b>{{BUSY}}</b><span>busy devices</span></div>
+    <div class="stat"><b>{{SESSIONS}}</b><span>MCP sessions</span></div>
+    <div class="stat"><b>{{PENDING}}</b><span>pending commands</span></div>
+  </div>
+
+  <h2>Devices</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Device ID</th><th>State</th><th>SDK</th><th>Model</th><th>Busy</th></tr></thead>
+      <tbody>{{DEVICE_ROWS}}</tbody>
+    </table>
+  </div>
+
+  <h2>Last 30 commands (redacted)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Time ms</th><th>Device</th><th>Tool</th><th>Code</th><th>Request</th><th>Duration</th></tr></thead>
+      <tbody>{{COMMAND_ROWS}}</tbody>
+    </table>
+  </div>
+
+  <h2>Audit ring (latest 20)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Time ms</th><th>Kind</th><th>Code</th><th>Device</th><th>Detail</th></tr></thead>
+      <tbody>{{AUDIT_ROWS}}</tbody>
+    </table>
+  </div>
+
+  <h2>MCP sessions</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Session</th><th>Selected device</th><th>Created ms</th></tr></thead>
+      <tbody>{{SESSION_ROWS}}</tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

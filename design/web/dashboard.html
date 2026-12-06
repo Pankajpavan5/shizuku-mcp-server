@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operator dashboard — Shizuku Gateway</title>
+<style>
+:root{
+  --bg:#0A0D11; --surface:#11161C; --raised:#171E26; --inset:#080B0E;
+  --border:#25303B; --subtle:#1E262F; --strong:#34414E;
+  --fg:#E7EEF5; --fg2:#9EADBC; --fg3:#6B7B8C;
+  --accent:#4FC3D7; --accent-hover:#6FD3E5; --on-accent:#04252B;
+  --ok:#47C97A; --warn:#E3A13A; --bad:#F05B5B; --idle:#7E8C9A;
+  --r:8px; --rm:6px;
+  --mono:'JetBrains Mono','SFMono-Regular','Roboto Mono',Menlo,Consolas,monospace;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:none;color:var(--accent-hover)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:.93em;letter-spacing:.02em}
+h1,h2,h3{font-weight:600;margin:0;letter-spacing:0}
+
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;height:64px;padding:0 20px;border-bottom:1px solid var(--subtle);font-weight:600;font-size:15px;color:var(--fg)}
+.mark{width:16px;height:16px;border:1px solid var(--accent);border-radius:3px;position:relative;flex:none}
+.mark:before,.mark:after{content:"";position:absolute;background:var(--accent)}
+.mark:before{left:4px;top:3px;width:1px;height:8px}
+.mark:after{left:3px;top:7px;width:8px;height:1px}
+.nav{padding:16px 12px;display:flex;flex-direction:column;gap:2px}
+.nav a{padding:9px 12px;border-radius:var(--rm);color:var(--fg2);font-size:13px;display:flex;justify-content:space-between}
+.nav a:hover{background:var(--raised);color:var(--fg)}
+.nav a.active{background:#12333A;color:var(--accent)}
+.nav .count{font:11px var(--mono);color:var(--fg3)}
+.sidefoot{margin-top:auto;padding:16px;border-top:1px solid var(--subtle)}
+.who{font-size:12px;color:var(--fg2);margin-bottom:10px}
+.who b{color:var(--fg);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 14px;border-radius:var(--rm);font:600 13px var(--sans);border:1px solid var(--strong);background:transparent;color:var(--fg);cursor:pointer;width:100%}
+.btn:hover{background:var(--raised)}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn-accent:hover{background:var(--accent-hover);color:var(--on-accent)}
+
+.main{min-width:0}
+.topbar{height:64px;border-bottom:1px solid var(--subtle);display:flex;align-items:center;justify-content:space-between;padding:0 32px;gap:16px}
+.crumb{font:12px var(--mono);color:var(--fg3)}
+.crumb b{color:var(--fg2);font-weight:400}
+.topright{display:flex;align-items:center;gap:16px}
+.pill{display:inline-flex;align-items:center;gap:8px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600}
+.pill.ok{color:var(--ok);background:#10291B;border:1px solid #47C97A44}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.idle{background:var(--idle)}
+.session-clock{font:12px var(--mono);color:var(--fg3)}
+.content{padding:24px 32px 40px;max-width:1500px;margin:0 auto}
+h2{font-size:16px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;min-width:0}
+.cardhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.cardhead h2{margin:0}
+.cardhead .hint{font:11px var(--mono);color:var(--fg3)}
+
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.kpi .k{font-size:12px;color:var(--fg2)}
+.kpi .v{font:600 26px/1.2 var(--mono);margin-top:8px}
+.kpi .d{font-size:12px;color:var(--fg3);margin-top:4px}
+.kpi .v.ok{color:var(--ok)}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid3{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font:600 11px var(--sans);color:var(--fg3);padding:0 12px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:0 12px;height:40px;border-bottom:1px solid var(--subtle);color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--raised)}
+td strong{color:var(--fg);font-weight:500}
+td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:12px;color:var(--fg)}
+td.mono{font-family:var(--mono);font-size:12px;color:var(--fg)}
+.status{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--fg2)}
+.status.ok{color:var(--ok)}.status.bad{color:var(--bad)}.status.warn{color:var(--warn)}
+.code{font:12px var(--mono);color:var(--fg2)}
+.audit-list{display:flex;flex-direction:column}
+.audit-row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--subtle)}
+.audit-row:last-child{border-bottom:0}
+.audit-row .name{font:12px var(--mono);color:var(--fg2)}
+.audit-row .n{font:600 13px var(--mono);color:var(--fg)}
+.bar{height:3px;background:var(--inset);border-radius:999px;margin-top:6px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--accent)}
+.bar.ok span{background:var(--ok)}.bar.bad span{background:var(--bad)}.bar.warn span{background:var(--warn)}
+pre{margin:0;background:var(--inset);border:1px solid var(--subtle);border-radius:var(--rm);padding:14px;font:12px/1.7 var(--mono);color:var(--fg2);overflow-x:auto}
+.health-line{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--subtle);font-size:13px}
+.health-line:last-child{border-bottom:0}
+.health-line .k{color:var(--fg3)}
+.health-line .v{font-family:var(--mono);color:var(--fg)}
+.tablewrap{overflow-x:auto}
+footer{padding:16px 32px 32px;color:var(--fg3);font-size:12px}
+
+@media (max-width:1100px){
+  .app{grid-template-columns:196px minmax(0,1fr)}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .grid,.grid3{grid-template-columns:1fr}
+  .content{padding:20px}
+  .topbar{padding:0 20px}
+}
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:static;height:auto;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .brand{border-bottom:0}
+  .nav{flex-direction:row;flex-wrap:wrap;padding:0 12px}
+  .nav a{padding:6px 10px}
+  .sidefoot{margin:0;padding:8px 12px;border-top:0;width:auto}
+  .btn{width:auto}
+  .who{display:none}
+  .session-clock{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>Shizuku Gateway</div>
+    <nav class="nav" aria-label="Dashboard sections">
+      <a href="#overview" class="active">Overview</a>
+      <a href="#devices">Devices <span class="count">3</span></a>
+      <a href="#sessions">Sessions <span class="count">4</span></a>
+      <a href="#commands">Commands <span class="count">30</span></a>
+      <a href="#audit">Audit</a>
+      <a href="#health">Health</a>
+    </nav>
+    <div class="sidefoot">
+      <div class="who">Signed in as <b>admin</b> · idle limit 30 min</div>
+      <button class="btn" type="button">Log out</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="crumb">dashboard / <b>overview</b></div>
+      <div class="topright">
+        <span class="pill ok"><span class="dot ok" aria-hidden="true"></span>Gateway online</span>
+        <span class="session-clock">session expires in 24:18</span>
+      </div>
+    </div>
+
+    <main class="content" id="overview">
+      <section class="kpis" aria-label="Summary">
+        <div class="kpi"><div class="k">Devices online</div><div class="v ok">3</div><div class="d">of 7 registered</div></div>
+        <div class="kpi"><div class="k">MCP sessions</div><div class="v">4</div><div class="d">2 with a device selected</div></div>
+        <div class="kpi"><div class="k">Commands · 24 h</div><div class="v">1,284</div><div class="d">11.6% rate-limited</div></div>
+        <div class="kpi"><div class="k">Error rate · 24 h</div><div class="v">3.2%</div><div class="d">41 typed failures</div></div>
+      </section>
+
+      <section class="grid">
+        <div class="card" id="devices">
+          <div class="cardhead"><h2>Connected devices</h2><span class="hint">ping every 30 s</span></div>
+          <table>
+            <thead><tr><th>Device</th><th>Device id</th><th>Client</th><th>Last seen</th><th>State</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Pixel 8</strong></td><td class="mono">a1b2…c3d4</td><td>1.0.0</td><td class="mono">12:04:31Z</td><td><span class="status ok"><span class="dot ok"></span>Online</span></td></tr>
+              <tr><td><strong>OnePlus 12</strong></td><td class="mono">7e8f…9a0b</td><td>1.0.0</td><td class="mono">12:04:29Z</td><td><span class="status ok"><span class="dot ok"></span>Online</span></td></tr>
+              <tr><td><strong>Tablet T490</strong></td><td class="mono">2c3d…4e5f</td><td>0.9.4</td><td class="mono">12:04:22Z</td><td><span class="status warn"><span class="dot warn"></span>Degraded</span></td></tr>
+              <tr><td><strong>Pixel 7a</strong></td><td class="mono">5f6a…7b8c</td><td>1.0.0</td><td class="mono">11:52:07Z</td><td><span class="status"><span class="dot idle"></span>Offline</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card" id="sessions">
+          <div class="cardhead"><h2>MCP sessions</h2><span class="hint">in-memory only</span></div>
+          <table>
+            <thead><tr><th>Session</th><th>Selected device</th><th>Calls</th><th>Idle</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">ses-8f21</td><td class="mono">a1b2…c3d4</td><td class="num">412</td><td class="mono">00:42</td></tr>
+              <tr><td class="mono">ses-4c09</td><td class="mono">7e8f…9a0b</td><td class="num">188</td><td class="mono">02:15</td></tr>
+              <tr><td class="mono">ses-b773</td><td class="mono">2c3d…4e5f</td><td class="num">96</td><td class="mono">06:08</td></tr>
+              <tr><td class="mono">ses-1de5</td><td><span class="muted">none</span></td><td class="num">12</td><td class="mono">11:31</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="grid3">
+        <div class="card">
+          <div class="cardhead"><h2>Last 30 commands</h2><span class="hint">redacted · UTC</span></div>
+          <div class="tablewrap">
+            <table id="commands">
+              <thead><tr><th>Time</th><th>Session</th><th>Tool</th><th>Device</th><th>Command / result</th><th>ms</th><th>Code</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">12:04:31</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "getprop ro.build.version.release"</td><td class="num">42</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">12:04:12</td><td class="mono">4c09</td><td>screenshot</td><td class="mono">7e8f…9a0b</td><td class="mono">screencap -p · 1080×2400</td><td class="num">813</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">12:03:58</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "id"</td><td class="num">28</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">12:03:41</td><td class="mono">b773</td><td>run</td><td class="mono">2c3d…4e5f</td><td class="mono">sh -c "pm list packages -3"</td><td class="num">164</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">12:03:20</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "dumpsys battery"</td><td class="num">91</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">12:02:57</td><td class="mono">1de5</td><td>run</td><td class="mono">—</td><td class="mono">sh -c "uname -a"</td><td class="num">0</td><td><span class="status bad"><span class="dot bad"></span>DEVICE_REQUIRED</span></td></tr>
+                <tr><td class="mono">12:02:44</td><td class="mono">4c09</td><td>run</td><td class="mono">7e8f…9a0b</td><td class="mono">sh -c "settings get global airplane_mode_on"</td><td class="num">37</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">12:02:19</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "ls -la /data/local/tmp"</td><td class="num">53</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">12:01:55</td><td class="mono">b773</td><td>run</td><td class="mono">2c3d…4e5f</td><td class="mono">sh -c "wm size"</td><td class="num">44</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">12:01:33</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "curl -s -o /dev/null example.com"</td><td class="num">30001</td><td><span class="status bad"><span class="dot bad"></span>COMMAND_TIMEOUT</span></td></tr>
+                <tr><td class="mono">12:01:02</td><td class="mono">4c09</td><td>device_info</td><td class="mono">7e8f…9a0b</td><td class="mono">hardware snapshot</td><td class="num">19</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">12:00:48</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "cat /proc/uptime"</td><td class="num">31</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">12:00:21</td><td class="mono">b773</td><td>screenshot</td><td class="mono">2c3d…4e5f</td><td class="mono">screencap -p · 800×1280</td><td class="num">1102</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:59:59</td><td class="mono">4c09</td><td>run</td><td class="mono">7e8f…9a0b</td><td class="mono">sh -c "su -c id"</td><td class="num">12</td><td><span class="status bad"><span class="dot bad"></span>COMMAND_DISALLOWED</span></td></tr>
+                <tr><td class="mono">11:59:37</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "getprop ro.product.model"</td><td class="num">26</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:59:04</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "am start -a android.intent.action.VIEW"</td><td class="num">208</td><td><span class="status bad"><span class="dot bad"></span>SHIZUKU_DENIED</span></td></tr>
+                <tr><td class="mono">11:58:42</td><td class="mono">b773</td><td>run</td><td class="mono">2c3d…4e5f</td><td class="mono">sh -c "ip addr show wlan0"</td><td class="num">75</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:58:11</td><td class="mono">4c09</td><td>run</td><td class="mono">7e8f…9a0b</td><td class="mono">sh -c "date -u +%FT%TZ"</td><td class="num">22</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:57:50</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "dumpsys activity top"</td><td class="num">341</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:57:28</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "logcat -d -t 200"</td><td class="num">65537</td><td><span class="status warn"><span class="dot warn"></span>TRUNCATED</span></td></tr>
+                <tr><td class="mono">11:56:57</td><td class="mono">b773</td><td>run</td><td class="mono">2c3d…4e5f</td><td class="mono">sh -c "cat /sys/class/thermal/*"</td><td class="num">61</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:56:34</td><td class="mono">4c09</td><td>run</td><td class="mono">7e8f…9a0b</td><td class="mono">sh -c "pm clear com.example.app"</td><td class="num">418</td><td><span class="status bad"><span class="dot bad"></span>DEVICE_BUSY</span></td></tr>
+                <tr><td class="mono">11:56:12</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "getprop ro.build.fingerprint"</td><td class="num">34</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:55:49</td><td class="mono">1de5</td><td>run</td><td class="mono">5f6a…7b8c</td><td class="mono">sh -c "id"</td><td class="num">0</td><td><span class="status bad"><span class="dot bad"></span>DEVICE_OFFLINE</span></td></tr>
+                <tr><td class="mono">11:55:23</td><td class="mono">b773</td><td>run</td><td class="mono">2c3d…4e5f</td><td class="mono">sh -c "settings get secure android_id"</td><td class="num">47</td><td><span class="status bad"><span class="dot bad"></span>COMMAND_DISALLOWED</span></td></tr>
+                <tr><td class="mono">11:54:58</td><td class="mono">4c09</td><td>screenshot</td><td class="mono">7e8f…9a0b</td><td class="mono">screencap -p · 1080×2400</td><td class="num">764</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:54:31</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "env | grep -c ="</td><td class="num">39</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:54:02</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "stat /data/local/tmp"</td><td class="num">29</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:53:40</td><td class="mono">b773</td><td>run</td><td class="mono">2c3d…4e5f</td><td class="mono">sh -c "df -h /data"</td><td class="num">58</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:53:16</td><td class="mono">4c09</td><td>run</td><td class="mono">7e8f…9a0b</td><td class="mono">sh -c "top -n 1"</td><td class="num">122</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+                <tr><td class="mono">11:52:47</td><td class="mono">8f21</td><td>run</td><td class="mono">a1b2…c3d4</td><td class="mono">sh -c "echo ok"</td><td class="num">18</td><td><span class="status ok"><span class="dot ok"></span>OK</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+          <div class="card" id="audit">
+            <div class="cardhead"><h2>Audit summary</h2><span class="hint">24 h window</span></div>
+            <div class="audit-list">
+              <div class="audit-row"><div><div class="name">OK</div><div class="bar ok"><span style="width:86%"></span></div></div><div class="n">1,103</div></div>
+              <div class="audit-row"><div><div class="name">RATE_LIMITED</div><div class="bar warn"><span style="width:12%"></span></div></div><div class="n">149</div></div>
+              <div class="audit-row"><div><div class="name">COMMAND_TIMEOUT</div><div class="bar bad"><span style="width:4%"></span></div></div><div class="n">18</div></div>
+              <div class="audit-row"><div><div class="name">SHIZUKU_DENIED</div><div class="bar bad"><span style="width:2%"></span></div></div><div class="n">9</div></div>
+              <div class="audit-row"><div><div class="name">DEVICE_BUSY</div><div class="bar bad"><span style="width:2%"></span></div></div><div class="n">8</div></div>
+              <div class="audit-row"><div><div class="name">OTHER</div><div class="bar"><span style="width:1%"></span></div></div><div class="n">6</div></div>
+            </div>
+          </div>
+
+          <div class="card" id="health">
+            <div class="cardhead"><h2>Health</h2><span class="hint">/health · 200</span></div>
+            <div class="health-line"><span class="k">status</span><span class="v" style="color:var(--ok)">ok</span></div>
+            <div class="health-line"><span class="k">version</span><span class="v">1.0.0</span></div>
+            <div class="health-line"><span class="k">protocol</span><span class="v">1</span></div>
+            <div class="health-line"><span class="k">devices_online</span><span class="v">3</span></div>
+            <div class="health-line"><span class="k">checked</span><span class="v">12:04:33Z</span></div>
+            <div class="health-line"><span class="k">uptime</span><span class="v">6d 04h 12m</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>Shizuku Gateway · operator dashboard · session idle 30 min, absolute 8 h · CSRF enforced on POST</footer>
+  </div>
+</div>
+</body>
+</html>

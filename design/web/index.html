@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shizuku Gateway — give your AI client a phone</title>
+<meta name="description" content="Shizuku Gateway relays MCP tool calls to an Android device over a WebSocket link. List devices, inspect hardware, run shell commands, and capture screenshots.">
+<style>
+:root{
+  --bg:#0A0D11; --surface:#11161C; --raised:#171E26; --inset:#080B0E;
+  --border:#25303B; --subtle:#1E262F; --strong:#34414E;
+  --fg:#E7EEF5; --fg2:#9EADBC; --fg3:#6B7B8C;
+  --accent:#4FC3D7; --accent-hover:#6FD3E5; --on-accent:#04252B;
+  --ok:#47C97A; --warn:#E3A13A; --bad:#F05B5B;
+  --r:8px; --rm:6px;
+  --mono:'JetBrains Mono','SFMono-Regular','Roboto Mono',Menlo,Consolas,monospace;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{color:var(--accent-hover);text-decoration:underline}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.skip{position:absolute;left:-9999px;top:8px;background:var(--raised);padding:8px 12px;z-index:10}
+.skip:focus{left:8px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 32px}
+.mono{font-family:var(--mono);font-size:.93em;letter-spacing:.02em}
+.muted{color:var(--fg3)}
+h1,h2,h3{font-weight:600;letter-spacing:0;margin:0}
+h2{font-size:20px;line-height:1.3}
+h3{font-size:16px;line-height:1.45}
+
+/* header */
+header{border-bottom:1px solid var(--subtle);background:var(--bg)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:64px;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--fg);font-weight:600;font-size:15px}
+.brand:hover{text-decoration:none}
+.mark{width:16px;height:16px;border:1px solid var(--accent);border-radius:3px;position:relative;flex:none}
+.mark:before,.mark:after{content:"";position:absolute;background:var(--accent)}
+.mark:before{left:4px;top:3px;width:1px;height:8px}
+.mark:after{left:3px;top:7px;width:8px;height:1px}
+.navlinks{display:flex;align-items:center;gap:24px;font-size:13px;color:var(--fg2)}
+.navlinks a{color:var(--fg2)}
+.navlinks a:hover{color:var(--fg)}
+
+/* hero */
+.hero{padding:72px 0 64px;border-bottom:1px solid var(--subtle)}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:64px;align-items:center}
+.kicker{font-size:12px;color:var(--accent);margin-bottom:16px}
+h1{font-size:34px;line-height:1.2;max-width:18ch}
+.lede{color:var(--fg2);font-size:16px;line-height:1.6;max-width:56ch;margin:20px 0 28px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 16px;border-radius:var(--rm);font:600 14px var(--sans);border:1px solid transparent;cursor:pointer;text-decoration:none}
+.btn:hover{text-decoration:none}
+.btn-primary{background:var(--accent);color:var(--on-accent)}
+.btn-primary:hover{background:var(--accent-hover);color:var(--on-accent)}
+.btn-secondary{background:transparent;color:var(--fg);border-color:var(--strong)}
+.btn-secondary:hover{background:var(--raised);color:var(--fg)}
+.note{font-size:12px;color:var(--fg3);margin-top:12px}
+
+/* status card */
+.statuscard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px}
+.cardhead{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--subtle);margin-bottom:6px}
+.cardhead h3{font-size:14px}
+.pill{display:inline-flex;align-items:center;gap:8px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600}
+.pill.ok{color:var(--ok);background:#10291B;border:1px solid #47C97A44}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.dot.ok{background:var(--ok)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--subtle)}
+.row:last-child{border-bottom:0}
+.row .label{color:var(--fg2);font-size:13px}
+.row .val{font-family:var(--mono);font-size:12px;color:var(--fg);letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .val.dim{color:var(--fg3)}
+
+/* generic sections */
+section{padding:64px 0;border-bottom:1px solid var(--subtle)}
+.sechead{margin-bottom:28px}
+.sechead p{color:var(--fg2);max-width:62ch;margin:8px 0 0}
+
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.step{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;position:relative}
+.step .num{font:11px var(--mono);color:var(--accent);margin-bottom:12px}
+.step h3{font-size:14px;margin-bottom:6px}
+.step p{color:var(--fg2);font-size:13px;margin:0}
+.step:after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--fg3);font-size:14px;z-index:1}
+.step:last-child:after{display:none}
+
+/* tools */
+.tools{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.tool{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px}
+.tool .name{font:600 14px var(--mono);color:var(--accent);letter-spacing:.02em}
+.tool p{color:var(--fg2);font-size:13px;margin:10px 0 14px}
+.tool code{display:block;background:var(--inset);border:1px solid var(--subtle);border-radius:var(--rm);padding:10px 12px;color:var(--fg2);font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* quick start */
+.start{display:grid;grid-template-columns:1fr 1fr;gap:48px}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 20px 40px;border-left:1px solid var(--border);margin-left:12px}
+ol.steps li:last-child{border-left-color:transparent;padding-bottom:0}
+ol.steps li:before{content:counter(s);position:absolute;left:-13px;top:0;width:25px;height:25px;border-radius:50%;background:var(--surface);border:1px solid var(--strong);color:var(--accent);font:600 11px/23px var(--mono);text-align:center}
+ol.steps li h3{font-size:14px;margin:2px 0 6px}
+ol.steps li p{color:var(--fg2);font-size:13px;margin:0}
+.pre{background:var(--inset);border:1px solid var(--border);border-radius:var(--r);padding:16px;overflow-x:auto}
+.pre .cap{font:11px var(--mono);color:var(--fg3);margin-bottom:10px}
+.pre pre{margin:0;color:var(--fg2);font:12px/1.7 var(--mono);white-space:pre}
+
+/* limits */
+.limits{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.limit{border:1px solid var(--border);border-radius:var(--r);padding:16px;background:var(--surface)}
+.limit .k{font:600 20px var(--mono);color:var(--fg)}
+.limit .d{color:var(--fg2);font-size:13px;margin-top:6px}
+
+footer{padding:32px 0;color:var(--fg3);font-size:12px}
+.footer-in{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+@media (max-width:900px){
+  .hero-grid{grid-template-columns:1fr;gap:32px}
+  .flow{grid-template-columns:1fr 1fr}
+  .step:nth-child(2):after{display:none}
+  .start{grid-template-columns:1fr;gap:32px}
+}
+@media (max-width:640px){
+  .wrap{padding:0 20px}
+  .navlinks a:not(.gh){display:none}
+  .hero{padding:48px 0 40px}
+  h1{font-size:28px}
+  section{padding:44px 0}
+  .flow,.tools,.limits{grid-template-columns:1fr}
+  .step:after{display:none}
+  .btn{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true"></span>Shizuku Gateway</a>
+    <nav class="navlinks" aria-label="Sections">
+      <a href="#flow">How it works</a>
+      <a href="#tools">Tools</a>
+      <a href="#start">Quick start</a>
+      <a class="gh" href="https://github.com/Pankajpavan5/shizuku-mcp-server">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="kicker">MCP bridge for Android · protocol v1</div>
+        <h1>Give your AI client a phone.</h1>
+        <p class="lede">Shizuku Gateway exposes four MCP tools that run on a real Android device. The server speaks MCP to your client and holds one WebSocket link to the phone. Commands execute under Shizuku, with output caps, timeouts, and an audit record for every call.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/Pankajpavan5/shizuku-mcp-server/releases/latest">Download APK</a>
+          <a class="btn btn-secondary" href="#start">Quick start</a>
+        </div>
+        <p class="note">APK is signed for sideloading. Shizuku must be installed and authorized on the device.</p>
+      </div>
+      <div class="statuscard" aria-label="Example device session">
+        <div class="cardhead">
+          <h3>Device session</h3>
+          <span class="pill ok"><span class="dot ok" aria-hidden="true"></span>Connected</span>
+        </div>
+        <div class="row"><span class="label">Device</span><span class="val">Pixel 8</span></div>
+        <div class="row"><span class="label">Device id</span><span class="val">a1b2c3d4e5f6</span></div>
+        <div class="row"><span class="label">Link</span><span class="val">wss://relay.example.com/relay</span></div>
+        <div class="row"><span class="label">Shizuku</span><span class="val">available · uid 2000</span></div>
+        <div class="row"><span class="label">Last command</span><span class="val">run · 42 ms · exit 0</span></div>
+        <div class="row"><span class="label">In flight</span><span class="val dim">none</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="flow">
+    <div class="wrap">
+      <div class="sechead">
+        <h2>Communication flow</h2>
+        <p>One server, one outbound WebSocket per device. The client never talks to the phone directly.</p>
+      </div>
+      <div class="flow">
+        <div class="step"><div class="num">01</div><h3>MCP client</h3><p>Calls <span class="mono">tools/call</span> over streamable HTTP to <span class="mono">/mcp</span> with a bearer token.</p></div>
+        <div class="step"><div class="num">02</div><h3>Gateway</h3><p>Validates the session, selects the device, enforces rate and concurrency limits, and audits the call.</p></div>
+        <div class="step"><div class="num">03</div><h3>Relay link</h3><p>Sends a <span class="mono">request</span> frame on <span class="mono">/relay</span>. Ping every 30 s; one request in flight per device.</p></div>
+        <div class="step"><div class="num">04</div><h3>Android device</h3><p>Executes under Shizuku, then returns stdout, stderr, exit code, or a typed error frame.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="wrap">
+      <div class="sechead">
+        <h2>Four MCP tools</h2>
+        <p>All results are JSON. Tool names and arguments use snake_case.</p>
+      </div>
+      <div class="tools">
+        <article class="tool">
+          <div class="name">devices</div>
+          <p>Lists known devices with online state and which one is selected in this MCP session.</p>
+          <code>{} → {"devices":[{"device_id":"a1b2","name":"Pixel 8","online":true,"selected":true}]}</code>
+        </article>
+        <article class="tool">
+          <div class="name">device_info</div>
+          <p>Returns hardware and OS details for one device. Pass <span class="mono">device</span> when more than one is online.</p>
+          <code>{"device":"a1b2"} → {"android_version":"14","sdk":34,"model":"Pixel 8","manufacturer":"Google","abi":"arm64-v8a","uptime_ms":1823400}</code>
+        </article>
+        <article class="tool">
+          <div class="name">run</div>
+          <p>Runs a shell command with <span class="mono">/system/bin/sh -c</span> from <span class="mono">/data/local/tmp</span>. Non-zero exit is a normal result.</p>
+          <code>{"command":"id","timeout_ms":30000} → {"code":"OK","stdout":"uid=2000(shell)...","stderr":"","exit_code":0,"duration_ms":42,"truncated":false}</code>
+        </article>
+        <article class="tool">
+          <div class="name">screenshot</div>
+          <p>Captures a PNG through <span class="mono">screencap -p</span>. Returns an image block plus dimensions. Never stored on the server.</p>
+          <code>{"device":"a1b2"} → image/png + {"width":1080,"height":2400,"bytes":123456}</code>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap start">
+      <div>
+        <div class="sechead"><h2>Quick start</h2><p>Three steps to a working link.</p></div>
+        <ol class="steps">
+          <li><h3>Install the APK</h3><p>Install on the device, install Shizuku, then authorize Shizuku in the app. The app asks for permission from Home or Settings.</p></li>
+          <li><h3>Point the app at your gateway</h3><p>In Settings set the WebSocket URL and Authorization key. Tap Save, then Connect. The Home pill turns green when the link is live.</p></li>
+          <li><h3>Connect your MCP client</h3><p>Set your client's MCP server URL to <span class="mono">https://HOST/mcp</span> and send <span class="mono">Authorization: Bearer &lt;MCP_TOKEN&gt;</span>.</p></li>
+        </ol>
+      </div>
+      <div class="pre">
+        <div class="cap">mcp-client-config.json</div>
+<pre>{
+  "mcpServers": {
+    "shizuku-gateway": {
+      "url": "https://HOST/mcp",
+      "headers": {
+        "Authorization": "Bearer MCP_TOKEN"
+      }
+    }
+  }
+}</pre>
+        <div class="cap" style="margin-top:18px">server environment</div>
+<pre>MCP_TOKEN=&lt;client token&gt;
+RELAY_TOKEN=&lt;phone token&gt;
+ADMIN_TOKEN=&lt;dashboard token&gt;</pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="limits">
+    <div class="wrap">
+      <div class="sechead"><h2>Built-in limits</h2><p>Bounds that keep one device safe under automated use.</p></div>
+      <div class="limits">
+        <div class="limit"><div class="k">30 / min</div><div class="d"><span class="mono">run</span> calls per device per minute. Excess calls return <span class="mono">RATE_LIMITED</span>.</div></div>
+        <div class="limit"><div class="k">1</div><div class="d">Concurrent operation per device. A second request returns <span class="mono">DEVICE_BUSY</span>.</div></div>
+        <div class="limit"><div class="k">64 KiB / 1 MiB</div><div class="d">Per-stream command output cap and PNG screenshot cap. Truncation is reported, never silent.</div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap footer-in">
+    <span>Shizuku Gateway · protocol v1 · state is in memory only</span>
+    <span><a href="https://github.com/Pankajpavan5/shizuku-mcp-server">Source and releases</a></span>
+  </div>
+</footer>
+</body>
+</html>

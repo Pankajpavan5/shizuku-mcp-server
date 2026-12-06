@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shizuku Gateway — ADB-level tools for your AI</title>
+<meta name="description" content="MCP server plus Android relay that lets an AI run shell commands on your own phone through Shizuku.">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <div class="brand"><span class="mark">SG</span> Shizuku Gateway</div>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#tools">Tools</a>
+      <a href="#start">Quick start</a>
+      <a href="https://github.com/{{REPO}}">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div class="eyebrow">MCP server · Shizuku Relay</div>
+    <h1>Your AI gets hands on your own Android device.</h1>
+    <p class="lede">Shizuku Gateway is an MCP server that forwards tool calls to a phone over an outbound WebSocket. Shizuku Relay runs the command with ADB-level access and sends the result back.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/{{REPO}}/releases/tag/{{TAG}}">Download APK {{TAG}}</a>
+      <a class="btn" href="https://github.com/{{REPO}}">Source</a>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>One outbound link. No open port on the phone.</h2>
+      <p class="sub">The phone connects to the server. The AI never reaches the device directly.</p>
+      <div class="flow">
+        <div><b>AI</b>MCP client</div>
+        <div><b>Server</b>Rust on Render</div>
+        <div><b>Relay</b>WebSocket</div>
+        <div><b>Shizuku</b>ADB level</div>
+        <div><b>Android</b>command output</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="wrap">
+      <h2>Four tools, nothing hidden.</h2>
+      <p class="sub">Device selection is automatic with one phone, explicit when several are online.</p>
+      <div class="grid">
+        <div class="card"><h3>devices</h3><p>Names and online state for every phone known to the gateway.</p></div>
+        <div class="card"><h3>device_info</h3><p>Android version, SDK, model, manufacturer, ABI and uptime.</p></div>
+        <div class="card"><h3>run</h3><p>Shell command through Shizuku. stdout, stderr, exit code, duration.</p></div>
+        <div class="card"><h3>screenshot</h3><p>PNG screen capture, downscaled to fit 1 MiB and never stored.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap">
+      <h2>Quick start</h2>
+      <p class="sub">Install the APK, grant Shizuku, paste the relay URL and token, connect.</p>
+<pre># MCP client config
+{
+  "mcpServers": {
+    "android": {
+      "type": "http",
+      "url": "https://YOUR-SERVICE.onrender.com/mcp",
+      "headers": { "Authorization": "Bearer &lt;MCP_TOKEN&gt;" }
+    }
+  }
+}
+
+# health
+curl -s https://YOUR-SERVICE.onrender.com/health</pre>
+      <p class="sub" style="margin-top:18px">The repository is public so the APK download and the in-app update check work without a login.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>Shizuku Gateway · protocol v1</span>
+  <span><a href="/dashboard">Operator dashboard</a> · <a href="https://github.com/{{REPO}}">github.com/{{REPO}}</a></span>
+</footer>
+</body>
+</html>

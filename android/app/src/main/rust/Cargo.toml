@@ -1,0 +1,50 @@
+[package]
+name = "shizuku-relay"
+version = "1.0.0"
+edition = "2021"
+description = "Shizuku Relay — Android Shizuku relay app (Rust logic, egui/glow UI, android-activity)."
+license = "MIT"
+
+[lib]
+name = "shizuku_relay"
+crate-type = ["cdylib"]
+
+[dependencies]
+# --- Android + UI (pinned, known-good combination) ---
+android-activity = "0.6.0"
+winit = { version = "0.30.5", features = ["android-native-activity", "rwh_06"] }
+egui = "0.29.1"
+egui-winit = "0.29.1"
+egui_glow = "0.29.1"
+glow = "0.14.1"
+glutin = "0.32.1"
+glutin-winit = "0.5.0"
+raw-window-handle = "0.6.5"
+ndk-context = "0.1.1"
+
+# --- JNI bridge to thin Kotlin glue ---
+jni = "0.21.1"
+
+# --- Protocol / serde ---
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+uuid = { version = "1.10", features = ["v4"] }
+
+# --- WebSocket relay (blocking + rustls, bundled webpki roots) ---
+tungstenite = { version = "0.24.0", default-features = false, features = ["rustls-tls-webpki-roots"] }
+
+# --- Screenshot PNG decode/resize/encode ---
+image = { version = "0.25.2", default-features = false, features = ["png"] }
+base64 = "0.22.1"
+
+# --- Update check (blocking HTTPS, rustls) ---
+ureq = { version = "2.10.2", default-features = false, features = ["tls", "json", "gzip"] }
+
+# --- Logging (no secrets ever logged) ---
+log = "0.4"
+android_logger = "0.14.1"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+panic = "abort"
