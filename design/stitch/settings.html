@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Settings — Shizuku Relay</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary": "#00363e",
+            "inverse-surface": "#e1e2e8",
+            "on-tertiary-container": "#6f3600",
+            "tertiary-fixed-dim": "#ffb784",
+            "outline": "#879396",
+            "on-primary-fixed-variant": "#004e59",
+            "error-container": "#93000a",
+            "on-background": "#e1e2e8",
+            "on-secondary-fixed": "#001f24",
+            "inverse-on-surface": "#2e3135",
+            "tertiary-fixed": "#ffdcc5",
+            "tertiary": "#ffc39a",
+            "outline-variant": "#3d494b",
+            "on-tertiary": "#4f2500",
+            "surface-variant": "#32353a",
+            "surface-container-high": "#272a2f",
+            "secondary-container": "#254c54",
+            "primary-fixed": "#9fefff",
+            "surface-bright": "#36393e",
+            "secondary-fixed": "#c1e9f2",
+            "on-secondary-fixed-variant": "#254c54",
+            "on-surface-variant": "#bcc9cc",
+            "on-tertiary-fixed": "#301400",
+            "on-error-container": "#ffdad6",
+            "surface-container-lowest": "#0b0e12",
+            "background": "#111418",
+            "surface-container-highest": "#32353a",
+            "on-secondary": "#0a363c",
+            "on-primary-container": "#004e58",
+            "surface-dim": "#111418",
+            "surface-container": "#1d2024",
+            "on-error": "#690005",
+            "error": "#ffb4ab",
+            "on-tertiary-fixed-variant": "#713700",
+            "inverse-primary": "#006876",
+            "on-surface": "#e1e2e8",
+            "secondary-fixed-dim": "#a6cdd6",
+            "secondary": "#a6cdd6",
+            "surface-tint": "#65d6ea",
+            "on-primary-fixed": "#001f24",
+            "surface-container-low": "#191c20",
+            "on-secondary-container": "#94bcc4",
+            "primary-fixed-dim": "#65d6ea",
+            "primary": "#6fdff4",
+            "surface": "#111418",
+            "primary-container": "#4fc3d7",
+            "tertiary-container": "#f89f5c"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "gutter": "0.75rem",
+            "space-xl": "1.5rem",
+            "margin": "1rem",
+            "space-md": "0.75rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1rem"
+          },
+          "fontFamily": {
+            "mono-sm": [
+              "JetBrains Mono"
+            ],
+            "label-md": [
+              "Inter"
+            ],
+            "headline-md": [
+              "Inter"
+            ],
+            "headline-lg": [
+              "Inter"
+            ],
+            "body-sm": [
+              "Inter"
+            ],
+            "body-lg": [
+              "Inter"
+            ],
+            "body-md": [
+              "Inter"
+            ],
+            "mono-md": [
+              "JetBrains Mono"
+            ],
+            "headline-sm": [
+              "Inter"
+            ],
+            "label-sm": [
+              "Inter"
+            ]
+          },
+          "fontSize": {
+            "mono-sm": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "400"
+              }
+            ],
+            "label-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "500"
+              }
+            ],
+            "headline-md": [
+              "18px",
+              {
+                "lineHeight": "24px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-lg": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-sm": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ],
+            "body-lg": [
+              "15px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "400"
+              }
+            ],
+            "body-md": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "mono-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-sm": [
+              "16px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "600"
+              }
+            ],
+            "label-sm": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "500"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      font-size: 20px;
+      line-height: 1;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-lowest text-on-surface antialiased min-h-screen flex justify-center">
+<div class="w-full max-w-[360px] min-h-screen bg-surface-container-lowest flex flex-col">
+<!-- Top App Bar -->
+<header class="sticky top-0 z-10 bg-surface-container-lowest border-b border-outline-variant px-margin py-space-md flex items-center gap-space-md">
+<button aria-label="Back" class="p-1 -ml-1 rounded-lg text-on-surface hover:bg-surface-container transition-colors duration-150 flex items-center justify-center" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h1 class="font-headline-md text-headline-md text-on-surface">Settings</h1>
+</header>
+<!-- Main Content -->
+<main class="flex-1 p-margin flex flex-col gap-gutter">
+<!-- 1. Gateway Card -->
+<section class="bg-surface-container-low border border-outline-variant rounded-lg p-space-lg flex flex-col gap-space-md">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Gateway</h2>
+<div class="flex flex-col gap-space-md">
+<!-- WebSocket URL -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-md text-label-md text-on-surface-variant" for="ws-url">WebSocket URL</label>
+<input class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-space-md py-space-sm font-mono-sm text-mono-sm text-on-surface focus:outline-none focus:border-primary-container focus:ring-0" id="ws-url" type="text" value="wss://relay.example.com/relay"/>
+</div>
+<!-- Authorization key -->
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<label class="font-label-md text-label-md text-on-surface-variant" for="auth-key">Authorization key</label>
+<button class="font-label-sm text-label-sm text-primary hover:underline focus:underline focus:outline-none" id="reveal-key-btn" type="button">Reveal</button>
+</div>
+<input class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-space-md py-space-sm font-mono-sm text-mono-sm text-on-surface focus:outline-none focus:border-primary-container focus:ring-0" data-masked="••••••••4f2a" data-plain="sk_relay_91c8b4e24f2a" id="auth-key" readonly="" type="text" value="••••••••4f2a"/>
+</div>
+<!-- Device name -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-md text-label-md text-on-surface-variant" for="device-name">Device name</label>
+<input class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-space-md py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-0" id="device-name" type="text" value="Pixel 8"/>
+</div>
+</div>
+<div class="flex flex-col gap-space-sm pt-space-xs">
+<button class="w-full bg-primary-container text-on-primary-fixed font-label-md text-label-md font-semibold py-2.5 px-space-lg rounded-lg active:scale-[0.99] transition-transform duration-150" id="save-btn" type="button">Save</button>
+<button class="w-full bg-transparent border border-outline-variant text-on-surface font-label-md text-label-md py-2.5 px-space-lg rounded-lg hover:bg-surface-container active:scale-[0.99] transition-colors duration-150" type="button">Connect</button>
+</div>
+</section>
+<!-- 2. Shizuku Card -->
+<section class="bg-surface-container-low border border-outline-variant rounded-lg p-space-lg flex flex-col gap-space-md">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Shizuku</h2>
+<div class="flex items-center justify-between py-space-xs border-b border-outline-variant">
+<span class="font-body-md text-body-md text-on-surface-variant">Permission</span>
+<div class="flex items-center gap-space-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container inline-block"></span>
+<span class="font-body-md text-body-md text-on-surface">Not granted</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-space-sm">
+<button class="bg-transparent border border-outline-variant text-on-surface font-label-md text-label-md py-2 px-space-sm rounded-lg hover:bg-surface-container active:scale-[0.99] transition-colors duration-150 text-center" type="button">Request permission</button>
+<button class="bg-transparent border border-outline-variant text-on-surface font-label-md text-label-md py-2 px-space-sm rounded-lg hover:bg-surface-container active:scale-[0.99] transition-colors duration-150 text-center" type="button">Grant permission</button>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          Grant opens Shizuku authorization screen.
+        </p>
+</section>
+<!-- 3. Session Card -->
+<section class="bg-surface-container-low border border-outline-variant rounded-lg p-space-lg flex flex-col gap-space-md">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Session</h2>
+<div class="flex items-center justify-between gap-space-md">
+<span class="font-body-md text-body-md text-on-surface">Auto-disconnect after 30 min idle</span>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-outline-variant bg-primary-container transition-colors duration-150 focus:outline-none" id="idle-toggle" role="switch" type="button">
+<span class="pointer-events-none inline-block h-4 w-4 translate-x-5 translate-y-0.5 rounded-full bg-on-primary-fixed transition-transform duration-150" id="idle-toggle-knob"></span>
+</button>
+</div>
+</section>
+<!-- 4. Update Card -->
+<section class="bg-surface-container-low border border-outline-variant rounded-lg p-space-lg flex flex-col gap-space-sm">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Update</h2>
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Version 1.0.0</span>
+<button class="font-label-md text-label-md text-primary hover:underline focus:underline focus:outline-none" id="check-updates-btn" type="button">Check for updates</button>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant" id="update-status">
+          1.0.0 — up to date
+        </p>
+</section>
+</main>
+</div>
+<script>
+    const revealBtn = document.getElementById('reveal-key-btn');
+    const authKeyInput = document.getElementById('auth-key');
+    let isRevealed = false;
+
+    revealBtn.addEventListener('click', () => {
+      isRevealed = !isRevealed;
+      authKeyInput.value = isRevealed ? authKeyInput.dataset.plain : authKeyInput.dataset.masked;
+      revealBtn.textContent = isRevealed ? 'Hide' : 'Reveal';
+    });
+
+    const idleToggle = document.getElementById('idle-toggle');
+    const idleKnob = document.getElementById('idle-toggle-knob');
+
+    idleToggle.addEventListener('click', () => {
+      const checked = idleToggle.getAttribute('aria-checked') === 'true';
+      const next = !checked;
+      idleToggle.setAttribute('aria-checked', String(next));
+      if (next) {
+        idleToggle.classList.remove('bg-surface-container-lowest');
+        idleToggle.classList.add('bg-primary-container');
+        idleKnob.classList.remove('translate-x-1', 'bg-on-surface-variant');
+        idleKnob.classList.add('translate-x-5', 'bg-on-primary-fixed');
+      } else {
+        idleToggle.classList.remove('bg-primary-container');
+        idleToggle.classList.add('bg-surface-container-lowest');
+        idleKnob.classList.remove('translate-x-5', 'bg-on-primary-fixed');
+        idleKnob.classList.add('translate-x-1', 'bg-on-surface-variant');
+      }
+    });
+
+    const saveBtn = document.getElementById('save-btn');
+    saveBtn.addEventListener('click', () => {
+      const original = saveBtn.textContent;
+      saveBtn.textContent = 'Saved';
+      setTimeout(() => {
+        saveBtn.textContent = original;
+      }, 1200);
+    });
+  </script>
+</body></html>

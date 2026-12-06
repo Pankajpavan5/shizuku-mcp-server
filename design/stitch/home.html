@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Shizuku Relay</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary": "#ffc39a",
+            "surface-bright": "#36393e",
+            "secondary": "#a6cdd6",
+            "on-error": "#690005",
+            "surface-container": "#1d2024",
+            "surface-container-low": "#191c20",
+            "error": "#ffb4ab",
+            "primary-fixed": "#9fefff",
+            "surface": "#111418",
+            "surface-container-high": "#272a2f",
+            "surface-dim": "#111418",
+            "surface-container-lowest": "#0b0e12",
+            "on-primary-fixed-variant": "#004e59",
+            "on-primary": "#00363e",
+            "on-error-container": "#ffdad6",
+            "tertiary-container": "#f89f5c",
+            "tertiary-fixed": "#ffdcc5",
+            "on-primary-container": "#004e58",
+            "secondary-fixed-dim": "#a6cdd6",
+            "surface-tint": "#65d6ea",
+            "tertiary-fixed-dim": "#ffb784",
+            "on-tertiary-fixed": "#301400",
+            "on-secondary": "#0a363c",
+            "primary": "#6fdff4",
+            "background": "#111418",
+            "surface-container-highest": "#32353a",
+            "on-primary-fixed": "#001f24",
+            "surface-variant": "#32353a",
+            "on-tertiary-container": "#6f3600",
+            "inverse-primary": "#006876",
+            "secondary-fixed": "#c1e9f2",
+            "secondary-container": "#254c54",
+            "on-secondary-fixed-variant": "#254c54",
+            "on-tertiary-fixed-variant": "#713700",
+            "primary-fixed-dim": "#65d6ea",
+            "outline-variant": "#3d494b",
+            "inverse-on-surface": "#2e3135",
+            "on-surface-variant": "#bcc9cc",
+            "primary-container": "#4fc3d7",
+            "on-secondary-container": "#94bcc4",
+            "error-container": "#93000a",
+            "on-secondary-fixed": "#001f24",
+            "outline": "#879396",
+            "on-tertiary": "#4f2500",
+            "on-background": "#e1e2e8",
+            "on-surface": "#e1e2e8",
+            "inverse-surface": "#e1e2e8"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1rem",
+            "margin": "1rem",
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            "gutter": "0.75rem",
+            "space-sm": "0.5rem",
+            "space-md": "0.75rem"
+          },
+          "fontFamily": {
+            "body-lg": [
+              "Inter"
+            ],
+            "body-md": [
+              "Inter"
+            ],
+            "label-sm": [
+              "Inter"
+            ],
+            "label-md": [
+              "Inter"
+            ],
+            "headline-lg": [
+              "Inter"
+            ],
+            "mono-md": [
+              "JetBrains Mono"
+            ],
+            "mono-sm": [
+              "JetBrains Mono"
+            ],
+            "body-sm": [
+              "Inter"
+            ],
+            "headline-md": [
+              "Inter"
+            ],
+            "headline-sm": [
+              "Inter"
+            ]
+          },
+          "fontSize": {
+            "body-lg": [
+              "15px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "400"
+              }
+            ],
+            "body-md": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "label-sm": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "500"
+              }
+            ],
+            "label-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "500"
+              }
+            ],
+            "headline-lg": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "mono-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ],
+            "mono-sm": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "400"
+              }
+            ],
+            "body-sm": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-md": [
+              "18px",
+              {
+                "lineHeight": "24px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-sm": [
+              "16px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .status-dot-connected {
+      background-color: #47C97A;
+    }
+    .status-pill-connected {
+      background-color: rgba(71, 201, 122, 0.14);
+      color: #47C97A;
+    }
+    .status-dot-idle {
+      background-color: #7E8C9A;
+    }
+    .status-pill-idle {
+      background-color: rgba(126, 140, 154, 0.14);
+      color: #7E8C9A;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-lowest text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-fixed">
+<div class="max-w-[360px] mx-auto min-h-screen flex flex-col bg-surface-container-lowest">
+<header class="docked full-width top-0 bg-surface dark:bg-surface flex justify-between items-center w-full px-4 py-3">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-primary dark:text-primary text-[20px]">terminal</span>
+<h1 class="text-headline-md font-headline-md text-on-surface dark:text-on-surface tracking-tight">Shizuku Relay</h1>
+</div>
+<button aria-label="Settings" class="p-1.5 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface active:scale-98 transition-all duration-150 flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</button>
+</header>
+<main class="flex-1 flex flex-col p-margin gap-gutter">
+<section class="bg-surface-container border border-outline-variant rounded-lg p-space-lg flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<span class="status-pill-connected inline-flex items-center gap-space-sm px-2.5 py-1 rounded-full font-label-md text-label-md" id="status-pill">
+<span class="status-dot-connected w-1.5 h-1.5 rounded-full" id="status-dot"></span>
+<span id="status-text">Connected</span>
+</span>
+</div>
+<div class="flex flex-col gap-space-xs">
+<p class="font-body-md text-body-md text-on-surface">Shizuku available · uid 2000</p>
+<p class="font-mono-md text-mono-md text-on-surface-variant break-all">wss://relay.example.com/relay</p>
+</div>
+</section>
+<section class="flex flex-col gap-space-sm">
+<h2 class="font-label-md text-label-md text-on-surface-variant px-0.5">Devices</h2>
+<div class="bg-surface-container border border-outline-variant rounded-lg overflow-hidden flex flex-col" id="device-list">
+<button class="device-row relative w-full text-left px-space-lg py-space-md border-b border-outline-variant flex items-center justify-between hover:bg-surface-container-high transition-colors duration-150" data-device="pixel-8" type="button">
+<span class="device-bar absolute left-0 top-0 bottom-0 w-0.5 bg-primary-container"></span>
+<div class="flex items-center gap-space-sm">
+<span class="status-dot-connected w-1.5 h-1.5 rounded-full shrink-0"></span>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-medium">Pixel 8</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">a1b2…c3d4</span>
+</div>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">12:04:31Z</span>
+</button>
+<button class="device-row relative w-full text-left px-space-lg py-space-md border-b border-outline-variant flex items-center justify-between hover:bg-surface-container-high transition-colors duration-150" data-device="oneplus-12" type="button">
+<span class="device-bar absolute left-0 top-0 bottom-0 w-0.5 bg-transparent"></span>
+<div class="flex items-center gap-space-sm">
+<span class="status-dot-connected w-1.5 h-1.5 rounded-full shrink-0"></span>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-medium">OnePlus 12</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">7e8f…9a0b</span>
+</div>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">12:03:48Z</span>
+</button>
+<button class="device-row relative w-full text-left px-space-lg py-space-md flex items-center justify-between hover:bg-surface-container-high transition-colors duration-150" data-device="tablet-t490" type="button">
+<span class="device-bar absolute left-0 top-0 bottom-0 w-0.5 bg-transparent"></span>
+<div class="flex items-center gap-space-sm">
+<span class="status-dot-connected w-1.5 h-1.5 rounded-full shrink-0"></span>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-medium">Tablet T490</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">2c3d…4e5f</span>
+</div>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">11:58:12Z</span>
+</button>
+</div>
+</section>
+</main>
+<footer class="p-margin pt-0">
+<button class="w-full bg-primary-container text-on-primary-fixed font-label-md text-label-md font-semibold py-3 px-4 rounded-lg active:scale-98 transition-all duration-150" id="relay-toggle-btn" type="button">
+        Disconnect
+      </button>
+</footer>
+</div>
+<script>
+    const deviceRows = document.querySelectorAll('.device-row');
+    deviceRows.forEach((row) => {
+      row.addEventListener('click', () => {
+        deviceRows.forEach((r) => {
+          const bar = r.querySelector('.device-bar');
+          bar.classList.remove('bg-primary-container');
+          bar.classList.add('bg-transparent');
+        });
+        const activeBar = row.querySelector('.device-bar');
+        activeBar.classList.remove('bg-transparent');
+        activeBar.classList.add('bg-primary-container');
+      });
+    });
+
+    const toggleBtn = document.getElementById('relay-toggle-btn');
+    const statusPill = document.getElementById('status-pill');
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    let isConnected = true;
+
+    toggleBtn.addEventListener('click', () => {
+      isConnected = !isConnected;
+      if (isConnected) {
+        statusPill.classList.remove('status-pill-idle');
+        statusPill.classList.add('status-pill-connected');
+        statusDot.classList.remove('status-dot-idle');
+        statusDot.classList.add('status-dot-connected');
+        statusText.textContent = 'Connected';
+        toggleBtn.textContent = 'Disconnect';
+      } else {
+        statusPill.classList.remove('status-pill-connected');
+        statusPill.classList.add('status-pill-idle');
+        statusDot.classList.remove('status-dot-connected');
+        statusDot.classList.add('status-dot-idle');
+        statusText.textContent = 'Idle';
+        toggleBtn.textContent = 'Connect';
+      }
+    });
+  </script>
+</body></html>
