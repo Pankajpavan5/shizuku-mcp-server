@@ -68,6 +68,7 @@ impl RelayApp {
 
     pub fn refresh_shizuku(&mut self) {
         self.shizuku = shizuku::state();
+        log::info!("shizuku_state={}", self.shizuku.label());
     }
 
     pub fn drain_events(&mut self) {

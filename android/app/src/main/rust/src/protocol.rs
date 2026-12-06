@@ -80,6 +80,18 @@ pub struct RegisterPayload {
     pub name: String,
     pub app_version: String,
     pub protocol: i64,
+    #[serde(default)]
+    pub android_version: String,
+    #[serde(default)]
+    pub sdk: i32,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub manufacturer: String,
+    #[serde(default)]
+    pub abi: String,
+    #[serde(default)]
+    pub uptime_ms: i64,
 }
 
 // --- ping snapshot --------------------------------------------------------

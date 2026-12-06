@@ -174,3 +174,45 @@ pub fn update_service_status(text: &str) {
         Ok(())
     });
 }
+
+// --- device info for register (raw facts, no policy) ---
+
+fn static_string(method: &str) -> String {
+    with_env(|env, _ctx| {
+        let cls = app_class(env, "com.shizukurelay.MainActivity")?;
+        let v = env.call_static_method(cls, method, "()Ljava/lang/String;", &[])?.l()?;
+        let s: String = env.get_string(&JString::from(v))?.into();
+        Ok(s)
+    })
+    .unwrap_or_default()
+}
+
+pub fn android_version() -> String {
+    static_string("androidVersion")
+}
+
+pub fn manufacturer() -> String {
+    static_string("manufacturer")
+}
+
+pub fn abi() -> String {
+    static_string("abi")
+}
+
+pub fn sdk_int() -> i32 {
+    with_env(|env, _ctx| {
+        let cls = app_class(env, "com.shizukurelay.MainActivity")?;
+        let v = env.call_static_method(cls, "sdkInt", "()I", &[])?.i()?;
+        Ok(v)
+    })
+    .unwrap_or(0)
+}
+
+pub fn uptime_ms() -> i64 {
+    with_env(|env, _ctx| {
+        let cls = app_class(env, "com.shizukurelay.MainActivity")?;
+        let v = env.call_static_method(cls, "uptimeMs", "()J", &[])?.j()?;
+        Ok(v)
+    })
+    .unwrap_or(0)
+}

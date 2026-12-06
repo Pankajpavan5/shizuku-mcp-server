@@ -71,6 +71,21 @@ class MainActivity : NativeActivity() {
         fun deviceModel(): String = Build.MODEL ?: ""
 
         @JvmStatic
+        fun androidVersion(): String = Build.VERSION.RELEASE ?: ""
+
+        @JvmStatic
+        fun sdkInt(): Int = Build.VERSION.SDK_INT
+
+        @JvmStatic
+        fun manufacturer(): String = Build.MANUFACTURER ?: ""
+
+        @JvmStatic
+        fun abi(): String = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
+
+        @JvmStatic
+        fun uptimeMs(): Long = android.os.SystemClock.elapsedRealtime()
+
+        @JvmStatic
         fun appContextOrNull(): Context? = appContext
 
         @JvmStatic

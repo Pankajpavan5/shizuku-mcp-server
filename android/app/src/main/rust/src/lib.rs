@@ -233,7 +233,7 @@ pub fn android_main(app: AndroidApp) {
     android_logger::init_once(
         android_logger::Config::default()
             .with_max_level(log::LevelFilter::Info)
-            .with_tag("ShizukuRelay"),
+            .with_tag("RustRelay"),
     );
 
     // JNI init + cache app-class GlobalRef on the main thread.

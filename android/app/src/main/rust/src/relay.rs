@@ -201,6 +201,12 @@ fn connect_once(
             name: config.device_name.clone(),
             app_version: APP_VERSION.to_string(),
             protocol: PROTOCOL_VERSION,
+            android_version: platform::android_version(),
+            sdk: platform::sdk_int(),
+            model: platform::device_model(),
+            manufacturer: platform::manufacturer(),
+            abi: platform::abi(),
+            uptime_ms: platform::uptime_ms(),
         })
         .unwrap_or(serde_json::Value::Null),
     );
