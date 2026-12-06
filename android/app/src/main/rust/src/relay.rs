@@ -1,5 +1,6 @@
-//! Relay WebSocket client (docs/PROTOCOL.md §2). Blocking tungstenite reader
-//! thread + shared writer. Reconnect with backoff ONLY while `connect_enabled`.
+//! Relay WebSocket client (docs/PROTOCOL.md §2). One I/O thread owns the
+//! socket: reads with a short timeout, drains a response queue, writes directly.
+//! Reconnect with backoff ONLY while `connect_enabled`.
 //! One in-flight request per device. Ping/pong every 30s (JSON envelope frames).
 //! 30-min idle auto-disconnect; only run/screenshot reset the timer.
 //! Nothing here logs the auth key.
@@ -8,14 +9,17 @@ use crate::exec;
 use crate::platform;
 use crate::protocol::*;
 use crate::shizuku;
+use std::io::ErrorKind;
+use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc};
 use std::time::Duration;
-use tungstenite::stream::Stream;
-use tungstenite::{Message, WebSocketWriter};
+use tungstenite::stream::MaybeTlsStream;
+use tungstenite::{Message, WebSocket};
 
-type WsWriter = WebSocketWriter<Stream>;
-type SharedWriter = Arc<Mutex<Option<WsWriter>>>;
+type Ws = WebSocket<MaybeTlsStream<TcpStream>>;
+/// Completed request responses waiting for the I/O thread to write them.
+type Outbound = mpsc::Sender<(String, ResponsePayload)>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnStatus {
@@ -48,15 +52,10 @@ pub enum RelayEvent {
 }
 
 pub struct RelayConfig {
-    pub url: String,       // full ws(s)://.../relay
-    pub auth_key: String,  // Bearer; never logged
+    pub url: String,      // full ws(s)://.../relay
+    pub auth_key: String, // Bearer; never logged
     pub device_name: String,
     pub device_id: String,
-}
-
-enum Incoming {
-    Envelope(Envelope),
-    Closed,
 }
 
 /// Spawn the relay thread. `connect_enabled` gates reconnects. `stop` set on
@@ -90,10 +89,8 @@ fn run(
 ) {
     platform::init_vm();
 
-    let writer: SharedWriter = Arc::new(Mutex::new(None));
     let busy = Arc::new(AtomicBool::new(false));
     let last_activity = Arc::new(AtomicI64::new(now_ms()));
-    let mut generation: u64 = 0;
     let mut backoff_ms: u64 = 1000;
 
     while connect_enabled.load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst) {
@@ -102,20 +99,12 @@ fn run(
 
         let _ = connect_once(
             &config,
-            &writer,
             &busy,
             &last_activity,
-            &mut generation,
             ev_tx.clone(),
             &stop,
             &connect_enabled,
         );
-
-        // Cleanup writer for this attempt.
-        {
-            let mut w = writer.lock().unwrap();
-            *w = None;
-        }
 
         emit(&ev_tx, RelayEvent::Status(ConnStatus::Offline));
         platform::update_service_status("offline");
@@ -153,9 +142,6 @@ fn run(
         }
     }
 
-    // Final disconnect frame + close.
-    send_frame(&writer, kind::DISCONNECT, &serde_json::json!({}));
-    close_writer(&writer);
     emit(&ev_tx, RelayEvent::Status(ConnStatus::Offline));
     platform::update_service_status("offline");
 }
@@ -164,14 +150,12 @@ fn idle_expired(last_activity_ms: i64) -> bool {
     now_ms() - last_activity_ms >= IDLE_DISCONNECT_MS
 }
 
-/// One connection attempt: connect, register, run reader + event loop until
-/// closed. Returns when the connection ends.
+/// One connection attempt: connect, register, then run the read/write loop
+/// until the connection ends.
 fn connect_once(
     config: &RelayConfig,
-    writer: &SharedWriter,
     busy: &Arc<AtomicBool>,
     last_activity: &Arc<AtomicI64>,
-    generation: &mut u64,
     ev_tx: mpsc::Sender<RelayEvent>,
     stop: &Arc<AtomicBool>,
     connect_enabled: &Arc<AtomicBool>,
@@ -181,16 +165,13 @@ fn connect_once(
         .map_err(|e| format!("bad url: {e}"))?;
     let auth = format!("Bearer {}", config.auth_key);
     req.headers_mut().insert(
-        tungstenite::http::header::AUTHORIZATION,
-        tungstenite::http::HeaderValue::from_str(&auth).map_err(|_| "bad auth header".to_string())?,
+        "authorization",
+        auth.parse().map_err(|_| "bad auth header".to_string())?,
     );
 
-    let (ws, _resp) = tungstenite::connect(req).map_err(|e| sanitize_conn_err(e))?;
-    let (mut read_half, write_half) = ws.split();
-
-    *writer.lock().unwrap() = Some(write_half);
-    *generation += 1;
-    let my_gen = *generation;
+    let (mut ws, _resp) = tungstenite::connect(req).map_err(sanitize_conn_err)?;
+    // Short read timeout lets the same thread drain the response queue.
+    set_read_timeout(&mut ws, Duration::from_millis(250));
 
     // --- register ---
     let reg = envelope(
@@ -210,49 +191,13 @@ fn connect_once(
         })
         .unwrap_or(serde_json::Value::Null),
     );
-    send_envelope(writer, &reg);
+    send_ws(&mut ws, &reg);
 
-    // connected
     emit(&ev_tx, RelayEvent::Status(ConnStatus::Connected));
     platform::update_service_status("connected");
     last_activity.store(now_ms(), Ordering::SeqCst);
 
-    // --- reader thread feeds a channel ---
-    let (in_tx, in_rx) = mpsc::channel::<(u64, Incoming)>();
-    let reader = {
-        let in_tx = in_tx.clone();
-        std::thread::Builder::new()
-            .name(format!("relay-read-{my_gen}"))
-            .spawn(move || loop {
-                match read_half.read() {
-                    Ok(Message::Text(t)) => {
-                        match serde_json::from_str::<Envelope>(&t) {
-                            Ok(env) => {
-                                if in_tx.send((my_gen, Incoming::Envelope(env))).is_err() {
-                                    break;
-                                }
-                            }
-                            Err(_) => { /* invalid frame; keep reading */ }
-                        }
-                    }
-                    Ok(Message::Binary(_)) => {}
-                    Ok(Message::Ping(_)) => {} // tungstenite auto-pongs ws-level
-                    Ok(Message::Pong(_)) => {}
-                    Ok(Message::Close(_)) => {
-                        let _ = in_tx.send((my_gen, Incoming::Closed));
-                        break;
-                    }
-                    Ok(Message::Frame(_)) => {}
-                    Err(_) => {
-                        let _ = in_tx.send((my_gen, Incoming::Closed));
-                        break;
-                    }
-                }
-            })
-            .map_err(|e| e.to_string())?
-    };
-
-    // --- event loop ---
+    let (out_tx, out_rx) = mpsc::channel::<(String, ResponsePayload)>();
     let device_id = config.device_id.clone();
 
     loop {
@@ -265,33 +210,70 @@ fn connect_once(
             break;
         }
 
-        match in_rx.recv_timeout(Duration::from_millis(500)) {
-            Ok((gen, Incoming::Closed)) => {
-                if gen == my_gen {
-                    break;
+        // Write any responses finished by exec threads.
+        while let Ok((env_id, resp)) = out_rx.try_recv() {
+            let payload = serde_json::to_value(resp).unwrap_or(serde_json::Value::Null);
+            send_ws(&mut ws, &envelope(kind::RESPONSE, &env_id, payload));
+        }
+
+        match ws.read() {
+            Ok(Message::Text(t)) => {
+                if let Ok(env) = serde_json::from_str::<Envelope>(&t) {
+                    handle_envelope(
+                        env,
+                        &device_id,
+                        &mut ws,
+                        &out_tx,
+                        busy,
+                        last_activity,
+                        &ev_tx,
+                    );
                 }
             }
-            Ok((gen, Incoming::Envelope(env))) => {
-                if gen != my_gen {
-                    continue;
-                }
-                handle_envelope(env, &device_id, writer, busy, last_activity, &ev_tx);
-            }
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            Ok(Message::Binary(_)) => {}
+            Ok(Message::Ping(_)) => {} // tungstenite auto-pongs ws-level
+            Ok(Message::Pong(_)) => {}
+            Ok(Message::Close(_)) => break,
+            Ok(Message::Frame(_)) => {}
+            Err(tungstenite::Error::Io(e))
+                if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => {}
+            Err(_) => break,
         }
     }
 
-    // close socket so reader exits.
-    close_writer(writer);
-    let _ = reader.join();
+    // Final disconnect frame + close.
+    send_ws(
+        &mut ws,
+        &envelope(
+            kind::DISCONNECT,
+            &uuid::Uuid::new_v4().to_string(),
+            serde_json::json!({}),
+        ),
+    );
+    let _ = ws.close(None);
+    let _ = ws.flush();
     Ok(())
+}
+
+/// Read timeout on the underlying TCP stream; the TLS layer keeps partial
+/// records buffered, so retrying after a timeout is safe.
+fn set_read_timeout(ws: &mut Ws, dur: Duration) {
+    match ws.get_mut() {
+        MaybeTlsStream::Plain(s) => {
+            let _ = s.set_read_timeout(Some(dur));
+        }
+        MaybeTlsStream::Rustls(s) => {
+            let _ = s.get_mut().set_read_timeout(Some(dur));
+        }
+        _ => {}
+    }
 }
 
 fn handle_envelope(
     env: Envelope,
     device_id: &str,
-    writer: &SharedWriter,
+    ws: &mut Ws,
+    out: &Outbound,
     busy: &Arc<AtomicBool>,
     last_activity: &Arc<AtomicI64>,
     ev_tx: &mpsc::Sender<RelayEvent>,
@@ -299,7 +281,7 @@ fn handle_envelope(
     match env.kind.as_str() {
         kind::PING => {
             // answer pong <10s, echo id.
-            send_envelope(writer, &envelope(kind::PONG, &env.id, serde_json::json!({})));
+            send_ws(ws, &envelope(kind::PONG, &env.id, serde_json::json!({})));
             // ping payload carries online snapshot.
             if let Ok(p) = serde_json::from_value::<PingPayload>(env.payload.clone()) {
                 emit(ev_tx, RelayEvent::Devices(p.online, p.truncated));
@@ -319,12 +301,10 @@ fn handle_envelope(
                 Ok(r) => r,
                 Err(_) => {
                     // malformed request: protocol error response if we can echo id.
-                    let resp = exec::err_payload(
-                        &env.id,
-                        err::PROTOCOL,
-                        "malformed request payload",
-                    );
-                    send_response(writer, &env.id, resp);
+                    let resp =
+                        exec::err_payload(&env.id, err::PROTOCOL, "malformed request payload");
+                    let payload = serde_json::to_value(resp).unwrap_or(serde_json::Value::Null);
+                    send_ws(ws, &envelope(kind::RESPONSE, &env.id, payload));
                     return;
                 }
             };
@@ -337,11 +317,12 @@ fn handle_envelope(
             // At most one in-flight request per device.
             if busy.swap(true, Ordering::SeqCst) {
                 let resp = exec::err_payload(&req.request_id, err::DEVICE_BUSY, "device busy");
-                send_response(writer, &env.id, resp);
+                let payload = serde_json::to_value(resp).unwrap_or(serde_json::Value::Null);
+                send_ws(ws, &envelope(kind::RESPONSE, &env.id, payload));
                 return;
             }
 
-            let writer = writer.clone();
+            let out = out.clone();
             let busy = busy.clone();
             let device_id = device_id.to_string();
             let env_id = env.id.clone();
@@ -349,7 +330,7 @@ fn handle_envelope(
                 .name("relay-exec".into())
                 .spawn(move || {
                     let resp = exec::handle_request(&device_id, &req);
-                    send_response(&writer, &env_id, resp);
+                    let _ = out.send((env_id, resp));
                     busy.store(false, Ordering::SeqCst);
                 })
                 .ok();
@@ -359,34 +340,17 @@ fn handle_envelope(
         kind::REGISTER_ACK => {}
         _ => {
             // Unknown type is a protocol error. Ignore after signalling.
-            emit(ev_tx, RelayEvent::Notice(format!("unknown type: {}", env.kind)));
+            emit(
+                ev_tx,
+                RelayEvent::Notice(format!("unknown type: {}", env.kind)),
+            );
         }
     }
 }
 
-fn send_response(writer: &SharedWriter, env_id: &str, resp: ResponsePayload) {
-    let payload = serde_json::to_value(resp).unwrap_or(serde_json::Value::Null);
-    send_envelope(writer, &envelope(kind::RESPONSE, env_id, payload));
-}
-
-fn send_frame(writer: &SharedWriter, kind_str: &str, payload: &serde_json::Value) {
-    send_envelope(writer, &envelope(kind_str, &uuid::Uuid::new_v4().to_string(), payload.clone()));
-}
-
-fn send_envelope(writer: &SharedWriter, env: &Envelope) {
+fn send_ws(ws: &mut Ws, env: &Envelope) {
     if let Ok(json) = serde_json::to_string(env) {
-        let mut guard = writer.lock().unwrap();
-        if let Some(w) = guard.as_mut() {
-            let _ = w.send(Message::Text(json));
-        }
-    }
-}
-
-fn close_writer(writer: &SharedWriter) {
-    let mut guard = writer.lock().unwrap();
-    if let Some(mut w) = guard.take() {
-        let _ = w.close(None);
-        let _ = w.flush();
+        let _ = ws.send(Message::Text(json));
     }
 }
 

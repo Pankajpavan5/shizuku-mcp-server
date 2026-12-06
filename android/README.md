@@ -12,7 +12,7 @@ Protocol: `docs/PROTOCOL.md`. Spec: `docs/PROJECT_SPEC.md`.
 
 | Component | Version |
 |---|---|
-| Gradle | **8.5** (`gradle-wrapper.properties` → `gradle-8.5-bin.zip`) |
+| Gradle | **8.7** (`gradle-wrapper.properties` → `gradle-8.7-bin.zip`) |
 | Android Gradle Plugin (AGP) | **8.5.0** |
 | Kotlin | **1.9.24** |
 | compileSdk | **34** |
@@ -73,7 +73,7 @@ rustup target add aarch64-linux-android x86_64-linux-android
 cargo install cargo-ndk   # or use a pinned version in CI
 ```
 
-If `./gradlew` is absent, generate the wrapper once (network) with a Gradle 8.5
+If `./gradlew` is absent, generate the wrapper once (network) with a Gradle 8.7
 install: `gradle wrapper --gradle-version 8.5`. The wrapper
 `gradle-wrapper.properties` is committed; `gradle-wrapper.jar` is not (no
 network on the authoring machine).

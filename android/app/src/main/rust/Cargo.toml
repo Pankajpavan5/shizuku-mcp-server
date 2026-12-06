@@ -30,7 +30,7 @@ serde_json = "1.0"
 uuid = { version = "1.10", features = ["v4"] }
 
 # --- WebSocket relay (blocking + rustls, bundled webpki roots) ---
-tungstenite = { version = "0.24.0", default-features = false, features = ["rustls-tls-webpki-roots"] }
+tungstenite = { version = "0.24.0", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 
 # --- Screenshot PNG decode/resize/encode ---
 image = { version = "0.25.2", default-features = false, features = ["png"] }
