@@ -1,7 +1,7 @@
 package com.shizukurelay
 
 // -----------------------------------------------------------------------------
-// GLUE FILE 3 of 4: ShizukuBridge (Shizuku API bridge).
+// GLUE FILE 3 of 3: ShizukuBridge (Shizuku API bridge).
 //
 // Thin JNI-callable wrapper only. NO business logic; ALL decisions are in Rust.
 //   * Availability + permission checks (raw facts).

@@ -279,6 +279,10 @@ fn connect_once(
                     Some(tungstenite::protocol::frame::coding::CloseCode::Policy) => {
                         EndReason::Fatal("server rejected the link (auth or protocol)".into())
                     }
+                    // 1011: server-side keepalive failure; retry with backoff.
+                    Some(tungstenite::protocol::frame::coding::CloseCode::Error) => {
+                        EndReason::Retryable("server keepalive timeout".into())
+                    }
                     _ => EndReason::Retryable(String::new()),
                 };
             }
@@ -387,11 +391,15 @@ fn handle_envelope(
         kind::REGISTER => {}
         kind::REGISTER_ACK => {}
         _ => {
-            // Unknown type is a protocol error. Ignore after signalling.
+            // Unknown type is a protocol error: close 1008 and stop.
             emit(
                 ev_tx,
                 RelayEvent::Notice(format!("unknown type: {}", env.kind)),
             );
+            let _ = ws.close(Some(tungstenite::protocol::CloseFrame {
+                code: tungstenite::protocol::frame::coding::CloseCode::Policy,
+                reason: "unknown frame type".into(),
+            }));
         }
     }
 }

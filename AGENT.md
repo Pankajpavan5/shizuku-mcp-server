@@ -103,9 +103,9 @@ phone: exec.rs -> ShizukuBridge.kt -> Shizuku.newProcess("/system/bin/sh -c ..."
   only an exact (trimmed) match of an entry runs; any entry containing one of
   `;`, `|`, `&`, `$`, a backtick, a newline, `<`, `>`, `(`, `)` fails closed and
   blocks every command.
-- Phone: settings file 0600, atomic write; TLS only (`rustls-tls-webpki-roots`,
-  `usesCleartextTraffic="false"`, no cleartext exemption); `allowBackup="false"`;
-  no secrets in logs.
+- Phone: settings file 0600, atomic write; `wss://` required (`ws://` only for
+  loopback), `rustls-tls-webpki-roots`, `usesCleartextTraffic="false"`;
+  `allowBackup="false"`; no secrets in logs.
 - Docker image runs as non-root uid 10001. Release keystore comes from env
   (`KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`); `*.jks`,
   `*.keystore`, `*.apk`, `.env` are gitignored.

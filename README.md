@@ -72,7 +72,7 @@ codes: `-32700` parse, `-32600` invalid request, `-32601` method not found,
 |---|---|---|
 | `devices` | none | text JSON `{"devices":[{device_id,name,online,selected,model,app_version}]}` |
 | `device_info` | `device?` | text JSON with `android_version`, `sdk`, `model`, `manufacturer`, `abi`, `uptime_ms` |
-| `run` | `command` (required), `device?`, `timeout_ms?` | text JSON `RunResult` (`code`, `stdout`, `stderr`, `exit_code`, `duration_ms`, `truncated`, `encoding_lossy`, `outcome_unknown`); partial output on `COMMAND_TIMEOUT` returns as a normal result with `code` set; `isError: true` when the device reports an error with no partial result |
+| `run` | `command` (required), `device?`, `timeout_ms?` | text JSON `RunResult` (`code`, `stdout`, `stderr`, `exit_code`, `duration_ms`, `truncated`, `encoding_lossy`, `outcome_unknown`); partial output is included in that JSON; `isError: true` when `code` is `COMMAND_TIMEOUT` or `OUTCOME_UNKNOWN` |
 | `screenshot` | `device?` | `image/png` content block plus a text block with `device_id`, `request_id`, `width`, `height`, `bytes` |
 
 Selection: one online device auto-selects; several online devices require
@@ -185,7 +185,7 @@ gradle -p android :app:assembleDebug --no-daemon --stacktrace
 
 CI: `server.yml` runs clippy, tests, release build and a Docker build on changes
 to `server/**`; `android.yml` builds the APK on changes to `android/**` (and on
-`v*` tags, where a `release` job publishes `app-debug.apk`). Whether CI is green
+`v*` tags, where a `release` job publishes `shizuku-relay-<tag>-debug.apk`). Whether CI is green
 is read from the Actions page — this README does not assert it.
 
 ## Security rules
@@ -198,8 +198,9 @@ is read from the Actions page — this README does not assert it.
 - MCP sessions need `mcp-session-id` after `initialize`; idle 2 h / absolute 8 h.
 - `run` is audited on every outcome; audit detail is capped at 160 chars;
   rings hold 1000 audit and 30 command records.
-- Phone: settings file 0600 and atomic; TLS only (`rustls`, no cleartext,
-  `usesCleartextTraffic="false"`); `allowBackup="false"`; no secrets in logs.
+- Phone: settings file 0600 and atomic; `wss://` required (plain `ws://` only for
+  `127.0.0.1`/`localhost`), `rustls`, `usesCleartextTraffic="false"`;
+  `allowBackup="false"`; no secrets in logs.
 - Docker runs as non-root uid 10001; `.env`, keystores and APKs are gitignored.
 - Kotlin holds no business logic — only `MainActivity.kt`,
   `RelayForegroundService.kt`, `ShizukuBridge.kt`.

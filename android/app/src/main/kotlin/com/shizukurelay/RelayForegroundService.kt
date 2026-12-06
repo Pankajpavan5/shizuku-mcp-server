@@ -1,7 +1,7 @@
 package com.shizukurelay
 
 // -----------------------------------------------------------------------------
-// GLUE FILE 2 of 4: RelayForegroundService (foreground Service shell).
+// GLUE FILE 2 of 3: RelayForegroundService (foreground Service shell).
 //
 // Thin platform glue only. NO business logic.
 //   * Persistent notification while connected.

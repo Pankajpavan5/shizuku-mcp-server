@@ -62,7 +62,8 @@ the same id replaces the old link; the old socket closes with code 4001.
 
 - Server sends `ping` every 30000 ms, first one immediately after register.
 - Client answers with `pong` within 10000 ms.
-- Three consecutive missed pong windows → device offline, socket closed 1008.
+- Three consecutive missed pong windows → device offline, socket closed 1011
+  (transient; the client retries).
 - Ping payload carries the online-device snapshot for the Home screen:
 
 ```json
@@ -130,7 +131,8 @@ Error:
 | Code | Meaning |
 |---|---|
 | 1000 | normal close |
-| 1008 | auth/protocol/keepalive failure |
+| 1008 | auth/protocol failure |
+| 1011 | keepalive timeout (transient) |
 | 4001 | replaced by a newer link for the same device |
 
 ## 3. MCP

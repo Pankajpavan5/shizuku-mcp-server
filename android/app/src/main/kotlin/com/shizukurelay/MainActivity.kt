@@ -1,7 +1,7 @@
 package com.shizukurelay
 
 // -----------------------------------------------------------------------------
-// GLUE FILE 1 of 4: MainActivity (NativeActivity host).
+// GLUE FILE 1 of 3: MainActivity (NativeActivity host).
 //
 // Thin platform glue only. NO business logic.
 //   * Loads native library "shizuku_relay".

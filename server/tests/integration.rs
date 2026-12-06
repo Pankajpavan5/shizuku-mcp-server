@@ -248,6 +248,115 @@ fn admin_hash_is_not_the_plain_token() {
 }
 
 #[tokio::test]
+async fn partial_timeout_output_is_returned_and_capped() {
+    let (addr, _state, handle) = start().await;
+    let client = reqwest::Client::new();
+
+    let mut request = format!("ws://{addr}/relay").into_client_request().unwrap();
+    request.headers_mut().insert(
+        "authorization",
+        format!("Bearer {RELAY}").parse().unwrap(),
+    );
+    let (mut ws, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+    ws.send(Message::Text(
+        json!({
+            "v": 1, "type": "register", "id": "c1", "ts_ms": 0,
+            "payload": {
+                "device_id": "partial-device", "name": "Partial", "app_version": "1.0",
+                "protocol": 1, "android_version": "15", "sdk": 35,
+                "model": "M", "manufacturer": "T", "abi": "arm64-v8a", "uptime_ms": 1
+            }
+        })
+        .to_string()
+        .into(),
+    ))
+    .await
+    .unwrap();
+
+    let responder = tokio::spawn(async move {
+        loop {
+            let Some(Ok(message)) = ws.next().await else {
+                panic!("relay socket closed");
+            };
+            let Message::Text(text) = message else {
+                continue;
+            };
+            let frame: Value = serde_json::from_str(text.as_str()).unwrap();
+            if frame["type"] != "request" {
+                continue;
+            }
+            let request_id = frame["payload"]["request_id"].as_str().unwrap().to_string();
+            // Device timed out but kept 70 KiB of partial stdout.
+            let response = json!({
+                "v": 1, "type": "response", "id": request_id, "ts_ms": 0,
+                "payload": {
+                    "request_id": request_id,
+                    "ok": false,
+                    "error": {"code": "COMMAND_TIMEOUT", "message": "timed out"},
+                    "result": {
+                        "code": "COMMAND_TIMEOUT",
+                        "device_id": "partial-device",
+                        "request_id": request_id,
+                        "stdout": "x".repeat(70_000),
+                        "stderr": "",
+                        "exit_code": null,
+                        "duration_ms": 30_000,
+                        "truncated": false,
+                        "encoding_lossy": false,
+                        "outcome_unknown": true
+                    }
+                }
+            });
+            ws.send(Message::Text(response.to_string().into())).await.unwrap();
+            break;
+        }
+    });
+
+    let init = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .json(&json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}))
+        .send()
+        .await
+        .unwrap();
+    let sid = init
+        .headers()
+        .get("mcp-session-id")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+
+    let body: Value = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .header("mcp-session-id", &sid)
+        .json(&json!({
+            "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "run", "arguments": {"command": "sleep 30"}}
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+
+    // Partial output is returned, and the call is still flagged as an error.
+    assert_eq!(body["result"]["isError"], true);
+    let text = body["result"]["content"][0]["text"].as_str().unwrap();
+    let run: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(run["code"], "COMMAND_TIMEOUT");
+    let stdout = run["stdout"].as_str().unwrap();
+    assert_eq!(stdout.len(), 65_536, "stdout must be capped including marker");
+    assert!(stdout.ends_with("[truncated by gateway]"));
+    assert_eq!(run["truncated"], true);
+
+    responder.await.unwrap();
+    handle.abort();
+}
+
+#[tokio::test]
 async fn mcp_delete_requires_auth_and_get_is_405() {
     let (addr, _state, handle) = start().await;
     let client = reqwest::Client::new();

@@ -577,15 +577,17 @@ async fn dispatch(
 
 /// Server-side backstop: a buggy or altered relay cannot push oversized text.
 fn enforce_output_caps(result: &mut Value) {
+    const MARKER: &str = "\n[truncated by gateway]";
     for (key, cap) in [("stdout", MAX_STDOUT), ("stderr", MAX_STDERR)] {
         if let Some(text) = result.get_mut(key).and_then(|v| v.as_str()) {
             if text.len() > cap {
-                let mut end = cap;
+                let limit = cap.saturating_sub(MARKER.len());
+                let mut end = limit;
                 while end > 0 && !text.is_char_boundary(end) {
                     end -= 1;
                 }
                 let mut cut = text[..end].to_string();
-                cut.push_str("\n[truncated by gateway]");
+                cut.push_str(MARKER);
                 result[key] = Value::String(cut);
                 result["truncated"] = Value::Bool(true);
             }

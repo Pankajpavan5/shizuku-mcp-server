@@ -107,10 +107,13 @@ pub fn relay_url(raw: &str) -> Option<String> {
     if t.is_empty() {
         return None;
     }
-    // Cheap validation without pulling a full URL parser into the hot path;
-    // tungstenite does final parsing.
-    let has_scheme = t.starts_with("ws://") || t.starts_with("wss://");
-    if !has_scheme {
+    // TLS only, except loopback for local testing. The relay bearer token must
+    // never cross a cleartext network.
+    let is_tls = t.starts_with("wss://");
+    let is_loopback = t.starts_with("ws://127.0.0.1")
+        || t.starts_with("ws://localhost")
+        || t.starts_with("ws://[::1]");
+    if !is_tls && !is_loopback {
         return None;
     }
     let trimmed = t.trim_end_matches('/');

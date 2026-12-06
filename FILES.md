@@ -33,7 +33,7 @@ Walked from the real tree. Excludes `.git/`, `target/`, `build/`, `.gradle/`,
 | `server/src/web/dashboard.html` | Dashboard template (`{{DEVICE_ROWS}}`, `{{COMMAND_ROWS}}`, `{{AUDIT_ROWS}}`, `{{SESSION_ROWS}}`, `{{CSRF}}`, `{{BUILD}}`, ...) |
 | `server/src/web/login.html` | Login form template (`{{CSRF}}`, `{{ERROR}}`) |
 | `server/src/web/style.css` | Styles served at `/assets/style.css` |
-| `server/tests/integration.rs` | Integration tests: `/health` + auth, fake-relay WebSocket `run` roundtrip through MCP, device selection errors, admin hash sanity |
+| `server/tests/integration.rs` | Integration tests: `/health` + auth, fake-relay `run` roundtrip, partial `COMMAND_TIMEOUT` output + cap, DELETE auth, `GET /mcp` 405, `INVALID_ARGUMENT` code, device selection errors, admin hash sanity |
 
 ## android/ — Shizuku Relay app (Rust logic, Kotlin glue)
 

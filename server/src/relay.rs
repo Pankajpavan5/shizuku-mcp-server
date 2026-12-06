@@ -19,12 +19,11 @@ struct Frame {
     #[serde(rename = "type")]
     kind: String,
     #[serde(default)]
-    id: String,
-    #[serde(default)]
-    ts_ms: i64,
-    #[serde(default)]
     payload: Value,
 }
+
+/// Pending request reference: reply channel, deadline, request id.
+type PendingRef = (tokio::sync::oneshot::Sender<RelayEvent>, i64, String);
 
 #[derive(Deserialize, Default)]
 struct RegisterPayload {
@@ -132,7 +131,7 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
 
     // 2. Insert or replace the device link.
     let (replaced_events, replaced_tx): (
-        Vec<(tokio::sync::oneshot::Sender<RelayEvent>, i64, String)>,
+        Vec<PendingRef>,
         Option<tokio::sync::mpsc::UnboundedSender<RelayOut>>,
     ) = {
         let mut d = state.data.lock().unwrap();
@@ -268,7 +267,8 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
             _ = ticker.tick() => {
                 if now_ms() - last_pong >= OFFLINE_AFTER_MS {
                     state.audit("relay", &device_id, "", "PROTOCOL", "pong timeout");
-                    close(&mut socket, 1008, "pong timeout").await;
+                    // 1011 = server-side keepalive failure: transient, retry.
+                    close(&mut socket, 1011, "pong timeout").await;
                     break;
                 }
                 let (online, truncated) = state.online_snapshot();
@@ -333,15 +333,21 @@ fn mark_offline(
     state: &AppState,
     device_id: &str,
     link_id: &str,
-) -> Vec<(tokio::sync::oneshot::Sender<RelayEvent>, i64, String)> {
+) -> Vec<PendingRef> {
     let mut d = state.data.lock().unwrap();
     let mut events = Vec::new();
-    if let Some(dev) = d.devices.get_mut(device_id) {
-        if dev.link_id == link_id {
+    // Only this link's teardown may mark the device offline and clear the
+    // per-session selection; a replaced link must not disturb the new one.
+    let mut went_offline = false;
+    match d.devices.get_mut(device_id) {
+        Some(dev) if dev.link_id == link_id => {
             dev.online = false;
             dev.tx = None;
             dev.last_seen_ms = now_ms();
+            went_offline = true;
         }
+        Some(_) => {}
+        None => went_offline = true,
     }
     let pending_keys: Vec<String> = d
         .pending
@@ -354,9 +360,11 @@ fn mark_offline(
             events.push((p.tx, p.deadline_ms, p.request_id));
         }
     }
-    for session in d.mcp_sessions.values_mut() {
-        if session.selected.as_deref() == Some(device_id) {
-            session.selected = None;
+    if went_offline {
+        for session in d.mcp_sessions.values_mut() {
+            if session.selected.as_deref() == Some(device_id) {
+                session.selected = None;
+            }
         }
     }
     events

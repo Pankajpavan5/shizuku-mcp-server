@@ -264,7 +264,7 @@ android/
 ## UNVERIFIED assumptions
 
 **No Android device, Shizuku install, or ADB here. The APK compiles in CI
-(run `47644722069`) but has not been executed on a device.**
+(run `47650332957`) but has not been executed on a device.**
 The following are written to pinned APIs from memory and need on-device
 verification:
 

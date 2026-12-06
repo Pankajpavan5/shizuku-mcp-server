@@ -1,0 +1,34 @@
+name: format
+
+# One-shot helper: formats server/ with rustfmt and pushes the result.
+# Manual only; no formatting happens on normal pushes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format
+        run: cargo fmt --all
+      - name: Commit if changed
+        run: |
+          if git diff --quiet; then
+            echo "already formatted"
+            exit 0
+          fi
+          git config user.name "format-bot"
+          git config user.email "format-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "style(server): cargo fmt"
+          git push

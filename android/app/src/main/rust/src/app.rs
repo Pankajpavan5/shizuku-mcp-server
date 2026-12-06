@@ -104,12 +104,16 @@ impl RelayApp {
                     self.push_notice(msg);
                 }
                 RelayEvent::Error(msg) => {
-                    // Fatal link error: stop reconnect and tell the user why.
+                    // Fatal link error: stop reconnect, stop the service, and
+                    // tell the user why.
                     self.push_notice(msg);
                     self.conn = ConnStatus::Offline;
                     self.settings.connect_enabled = false;
                     self.connect_enabled.store(false, Ordering::SeqCst);
                     let _ = self.save_settings();
+                    self.cmd_tx = None;
+                    self.ev_rx = None;
+                    crate::platform::stop_foreground_service();
                 }
             }
         }
@@ -372,7 +376,7 @@ impl RelayApp {
         let url = match crate::settings::relay_url(&self.settings.ws_url) {
             Some(u) => u,
             None => {
-                self.push_notice("invalid WebSocket URL (need ws:// or wss://)".into());
+                self.push_notice("invalid WebSocket URL (need wss://, or ws:// on localhost)".into());
                 return;
             }
         };

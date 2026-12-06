@@ -127,9 +127,9 @@ git push origin v1.1
    `releases/latest`. Set `APP_RELEASE_TAG` (e.g. `v1.1`) in Render to point the
    app at the new tag.
 
-Notes: the published APK is the debug-signed one. A tag push triggers the
-`apk` and `release` jobs even when its commits touch only `server/**`; verified
-with tag `v1.0` (release asset `shizuku-relay-v1.0-debug.apk`).
+Notes: the published APK is the debug-signed one. Verified with tag `v1.0`: a
+tag push runs the `apk` and `release` jobs and publishes
+`shizuku-relay-v1.0-debug.apk`.
 
 ## 5. Deploy to Render
 
