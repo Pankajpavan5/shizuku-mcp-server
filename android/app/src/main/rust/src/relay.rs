@@ -376,6 +376,7 @@ fn handle_envelope(
 
             let out = out.clone();
             let busy = busy.clone();
+            let busy_task = busy.clone();
             let device_id = device_id.to_string();
             let env_id = env.id.clone();
             let request_id = req.request_id.clone();
@@ -384,7 +385,7 @@ fn handle_envelope(
                 .spawn(move || {
                     let resp = exec::handle_request(&device_id, &req);
                     let _ = out.send((env_id, resp));
-                    busy.store(false, Ordering::SeqCst);
+                    busy_task.store(false, Ordering::SeqCst);
                 })
                 .is_err()
             {
