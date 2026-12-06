@@ -38,6 +38,29 @@ fn rpc_err(id: Value, code: i64, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
+// A cancelled HTTP request drops this future mid-dispatch, past the normal cleanup.
+struct DispatchGuard {
+    state: AppState,
+    device_id: String,
+    request_id: String,
+    armed: bool,
+}
+
+impl Drop for DispatchGuard {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        self.state
+            .data
+            .lock()
+            .unwrap()
+            .pending
+            .remove(&self.request_id);
+        self.state.release_slot(&self.device_id, &self.request_id);
+    }
+}
+
 pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: Bytes) -> Response {
     let Some(token) = bearer(&headers) else {
         state.audit("auth", "", "", "AUTH", "mcp: missing bearer");
@@ -63,14 +86,21 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
     }
 
     // Notifications carry no id and get no body.
-    if id.is_null() || method.starts_with("notifications/") {
+    if method.starts_with("notifications/") {
         return StatusCode::ACCEPTED.into_response();
+    }
+    if id.is_null() {
+        return json_response(rpc_err(id, -32600, "invalid request"), None);
     }
 
     if method == "initialize" {
         let sid = random_hex(24);
         {
             let mut d = state.data.lock().unwrap();
+            let now = now_ms();
+            d.mcp_sessions.retain(|_, s| {
+                now - s.last_ms <= MCP_IDLE_MS && now - s.created_ms <= MCP_ABSOLUTE_MS
+            });
             d.mcp_sessions.insert(
                 sid.clone(),
                 crate::state::McpSession {
@@ -94,10 +124,18 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string())
     else {
-        return json_response(rpc_err(id, -32001, "AUTH: missing session"), None);
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(rpc_err(id, -32001, "AUTH: missing session")),
+        )
+            .into_response();
     };
     if !session_valid(&state, &sid) {
-        return json_response(rpc_err(id, -32001, "AUTH: session expired"), None);
+        return (
+            StatusCode::NOT_FOUND,
+            Json(rpc_err(id, -32001, "AUTH: session expired")),
+        )
+            .into_response();
     }
 
     match method {
@@ -508,9 +546,16 @@ async fn dispatch(
         return Err(ApiError::new("DEVICE_OFFLINE", "device link is closed"));
     }
 
+    let mut guard = DispatchGuard {
+        state: state.clone(),
+        device_id: device_id.to_string(),
+        request_id: request_id.clone(),
+        armed: true,
+    };
     let started = now_ms();
     let wait = Duration::from_millis((deadline_ms - started).max(0) as u64);
     let outcome = tokio::time::timeout(wait, rx).await;
+    guard.armed = false;
 
     let finish = |code: &str, state: &AppState| {
         state.record_command(device_id, &request_id, tool, code, now_ms() - started);

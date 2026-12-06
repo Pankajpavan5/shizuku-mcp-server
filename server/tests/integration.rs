@@ -434,3 +434,49 @@ async fn invalid_argument_keeps_locked_code() {
     assert!(message.starts_with("INVALID_ARGUMENT: "), "{message}");
     handle.abort();
 }
+
+#[tokio::test]
+async fn session_and_notification_status_codes() {
+    let (addr, _state, handle) = start().await;
+    let client = reqwest::Client::new();
+
+    let missing = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .json(&json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing.status(), reqwest::StatusCode::BAD_REQUEST);
+
+    let unknown = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .header("mcp-session-id", "deadbeef")
+        .json(&json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unknown.status(), reqwest::StatusCode::NOT_FOUND);
+
+    let null_id = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .json(&json!({"jsonrpc":"2.0","id":null,"method":"tools/list"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(null_id.status(), reqwest::StatusCode::OK);
+    let body: Value = null_id.json().await.unwrap();
+    assert_eq!(body["error"]["code"], json!(-32600));
+
+    let note = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .json(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(note.status(), reqwest::StatusCode::ACCEPTED);
+    handle.abort();
+}

@@ -104,7 +104,17 @@ fn set_0600(_path: &Path) -> std::io::Result<()> {
 /// Normalize relay URL: ensure scheme, append /relay if no path.
 pub fn relay_url(raw: &str) -> Option<String> {
     let t = raw.trim();
-    if t.is_empty() {
+    if t.is_empty() || t.contains('?') || t.contains('#') {
+        return None;
+    }
+    let authority = t
+        .strip_prefix("wss://")
+        .or_else(|| t.strip_prefix("ws://"))
+        .unwrap_or_default()
+        .split('/')
+        .next()
+        .unwrap_or_default();
+    if authority.is_empty() || authority.contains('@') {
         return None;
     }
     // TLS only, except loopback for local testing. The relay bearer token must
@@ -177,5 +187,8 @@ mod tests {
         assert_eq!(relay_url("ws://localhost@evil.example"), None);
         assert!(relay_url("wss://gw.example.com").is_some());
         assert!(relay_url("ws://localhost:10000").is_some());
+        assert_eq!(relay_url("wss://"), None);
+        assert_eq!(relay_url("wss://gw.example.com/relay?x=1"), None);
+        assert_eq!(relay_url("wss://gw.example.com/relay#f"), None);
     }
 }

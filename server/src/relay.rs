@@ -231,7 +231,7 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
                             }
                             "response" => {
                                 touch(&state, &device_id, &link_id);
-                                route_response(&state, &device_id, frame.payload);
+                                route_response(&state, &device_id, &link_id, frame.payload);
                             }
                             "disconnect" => {
                                 break;
@@ -304,7 +304,7 @@ fn touch(state: &AppState, device_id: &str, link_id: &str) {
     }
 }
 
-fn route_response(state: &AppState, device_id: &str, payload: Value) {
+fn route_response(state: &AppState, device_id: &str, link_id: &str, payload: Value) {
     let request_id = payload
         .get("request_id")
         .and_then(|v| v.as_str())
@@ -320,19 +320,23 @@ fn route_response(state: &AppState, device_id: &str, payload: Value) {
         );
         return;
     }
-    let pending = state.data.lock().unwrap().pending.remove(&request_id);
-    match pending {
-        Some(p) if p.device_id == device_id => {
-            let _ = p.tx.send(RelayEvent::Response(payload));
+    // Peek first: a response from another device must not steal its pending entry.
+    let owner = state
+        .data
+        .lock()
+        .unwrap()
+        .pending
+        .get(&request_id)
+        .map(|p| (p.device_id.clone(), p.link_id.clone()));
+    match owner {
+        Some((pdevice, plink)) if pdevice == device_id && plink == link_id => {
+            if let Some(p) = state.data.lock().unwrap().pending.remove(&request_id) {
+                if p.tx.send(RelayEvent::Response(payload)).is_err() {
+                    state.release_slot(&p.device_id, &p.request_id);
+                }
+            }
         }
-        Some(p) => {
-            // Put it back: the response belongs to another device.
-            state
-                .data
-                .lock()
-                .unwrap()
-                .pending
-                .insert(request_id.clone(), p);
+        Some(_) => {
             state.audit(
                 "protocol",
                 device_id,

@@ -402,7 +402,6 @@ impl RelayApp {
         if let Some(tx) = self.cmd_tx.take() {
             let _ = tx.send(RelayCmd::Disconnect);
         }
-        self.stop_flag.store(false, Ordering::SeqCst);
         self.stop_flag = Arc::new(AtomicBool::new(false));
 
         crate::platform::start_foreground_service();

@@ -15,8 +15,8 @@ pub use state::{AppState, Config, PROTOCOL};
 
 async fn index(State(state): State<AppState>) -> Html<String> {
     let page = include_str!("web/index.html")
-        .replace("{{REPO}}", &state.cfg.github_repo)
-        .replace("{{TAG}}", &state.cfg.app_release_tag);
+        .replace("{{REPO}}", &dashboard::escape_html(&state.cfg.github_repo))
+        .replace("{{TAG}}", &dashboard::escape_html(&state.cfg.app_release_tag));
     Html(page)
 }
 

@@ -12,7 +12,7 @@ const DASH_ABSOLUTE_MS: i64 = 8 * 60 * 60 * 1000;
 const COOKIE_SID: &str = "sid";
 const COOKIE_CSRF: &str = "csrf";
 
-fn escape_html(input: &str) -> String {
+pub fn escape_html(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for ch in input.chars() {
         match ch {
@@ -113,6 +113,10 @@ pub async fn login_post(
     let session_csrf = random_hex(24);
     {
         let mut d = state.data.lock().unwrap();
+        let now = now_ms();
+        d.dash_sessions.retain(|_, s| {
+            now - s.last_ms <= DASH_IDLE_MS && now - s.created_ms <= DASH_ABSOLUTE_MS
+        });
         d.dash_sessions.insert(
             sid.clone(),
             crate::state::DashSession {

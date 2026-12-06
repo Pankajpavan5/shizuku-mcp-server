@@ -378,14 +378,21 @@ fn handle_envelope(
             let busy = busy.clone();
             let device_id = device_id.to_string();
             let env_id = env.id.clone();
-            std::thread::Builder::new()
+            let request_id = req.request_id.clone();
+            if std::thread::Builder::new()
                 .name("relay-exec".into())
                 .spawn(move || {
                     let resp = exec::handle_request(&device_id, &req);
                     let _ = out.send((env_id, resp));
                     busy.store(false, Ordering::SeqCst);
                 })
-                .ok();
+                .is_err()
+            {
+                busy.store(false, Ordering::SeqCst);
+                let resp = exec::err_payload(&request_id, err::INTERNAL, "exec thread spawn failed");
+                let payload = serde_json::to_value(resp).unwrap_or(serde_json::Value::Null);
+                send_ws(ws, &envelope(kind::RESPONSE, &env.id, payload));
+            }
         }
         kind::DISCONNECT => {}
         kind::REGISTER => {}
