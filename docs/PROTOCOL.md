@@ -44,8 +44,13 @@ Valid types: `register`, `ping`, `pong`, `request`, `response`, `presence`,
 
 ```json
 {"v":1,"type":"register","id":"c1","ts_ms":0,
- "payload":{"device_id":"android-id","name":"Pixel 8","app_version":"1.0","protocol":1}}
+ "payload":{"device_id":"android-id","name":"Pixel 8","app_version":"1.0","protocol":1,
+   "android_version":"15","sdk":35,"model":"Pixel 8","manufacturer":"Google",
+   "abi":"arm64-v8a","uptime_ms":123456}}
 ```
+
+`android_version`, `sdk`, `model`, `manufacturer`, `abi` and `uptime_ms` are
+optional but the server uses them for the `device_info` tool. Send them.
 
 4. Server replies with `register_ack` payload inside a `presence` frame, then an
    immediate `ping`.

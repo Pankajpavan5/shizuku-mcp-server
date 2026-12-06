@@ -96,12 +96,8 @@ pub fn run(device_id: &str, req: &RequestPayload) -> ResponsePayload {
     let (stderr, lossy_err) = cap_lossy(&err_bytes, OUTPUT_CAP);
 
     if raw.timed_out {
-        // COMMAND_TIMEOUT: partial output kept, exit_code=null, outcome_unknown.
-        // We still return it as a response (ok=false, code COMMAND_TIMEOUT).
-        let mut resp = err_payload(request_id, err::COMMAND_TIMEOUT, "command timed out");
-        // Attach partial output under a result-like field is not in schema; keep
-        // code + message. Partial output is preserved in `partial`.
-        resp.result = None;
+        // COMMAND_TIMEOUT: kill best-effort, exit_code=null, outcome_unknown=true,
+        // partial output kept. ok=false + error, partial in `result`.
         let partial = RunResult {
             code: err::COMMAND_TIMEOUT.to_string(),
             device_id: device_id.to_string(),
@@ -114,9 +110,7 @@ pub fn run(device_id: &str, req: &RequestPayload) -> ResponsePayload {
             encoding_lossy: lossy_out || lossy_err,
             outcome_unknown: true,
         };
-        // PROTOCOL error shape has no result on error; emit partial inside error
-        // message-free `result` would break schema. Return ok=false + error,
-        // but keep partial output in a `result` field for callers that want it.
+        let mut resp = err_payload(request_id, err::COMMAND_TIMEOUT, "command timed out");
         resp.result = Some(serde_json::to_value(partial).unwrap_or(serde_json::Value::Null));
         return resp;
     }
