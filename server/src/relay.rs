@@ -253,7 +253,7 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
                 }
             }
             _ = ticker.tick() => {
-                if now_ms() - last_pong > OFFLINE_AFTER_MS {
+                if now_ms() - last_pong >= OFFLINE_AFTER_MS {
                     state.audit("relay", &device_id, "", "PROTOCOL", "pong timeout");
                     close(&mut socket, 1008, "pong timeout").await;
                     break;

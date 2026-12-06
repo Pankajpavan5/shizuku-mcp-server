@@ -15,6 +15,11 @@ rand = "0.8"
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
+[dev-dependencies]
+futures-util = "0.3"
+tokio-tungstenite = "0.26"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+
 [profile.release]
 opt-level = "s"
 lto = true

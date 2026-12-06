@@ -428,7 +428,7 @@ async fn dispatch(
     let (tx, rx) = tokio::sync::oneshot::channel::<RelayEvent>();
     let frame = request_frame(&request_id, tool, command, timeout_ms);
 
-    let sender = {
+    let (sender, limited) = {
         let mut d = state.data.lock().unwrap();
         let dev = d
             .devices
@@ -440,6 +440,7 @@ async fn dispatch(
         if dev.busy_token.is_some() {
             return Err(ApiError::new("DEVICE_BUSY", "another operation is running"));
         }
+        let mut limited = false;
         if tool == "run" {
             let now = now_ms();
             while dev
@@ -451,27 +452,41 @@ async fn dispatch(
                 dev.run_times.pop_front();
             }
             if dev.run_times.len() >= 30 {
-                state.audit("run", device_id, "", "RATE_LIMITED", "30/min");
-                return Err(ApiError::new("RATE_LIMITED", "30 run calls per minute"));
+                limited = true;
+            } else {
+                dev.run_times.push_back(now);
             }
-            dev.run_times.push_back(now);
         }
-        let sender = dev
-            .tx
-            .clone()
-            .ok_or_else(|| ApiError::new("DEVICE_OFFLINE", "device link is closed"))?;
-        dev.busy_token = Some(request_id.clone());
-        d.pending.insert(
-            request_id.clone(),
-            crate::state::Pending {
-                tx,
-                device_id: device_id.to_string(),
-                request_id: request_id.clone(),
-                deadline_ms,
-                tool: tool.to_string(),
-            },
-        );
-        sender
+        if limited {
+            (None, true)
+        } else {
+            let sender = dev.tx.clone();
+            if let Some(sender) = sender {
+                dev.busy_token = Some(request_id.clone());
+                d.pending.insert(
+                    request_id.clone(),
+                    crate::state::Pending {
+                        tx,
+                        device_id: device_id.to_string(),
+                        request_id: request_id.clone(),
+                        deadline_ms,
+                        tool: tool.to_string(),
+                    },
+                );
+                (Some(sender), false)
+            } else {
+                (None, false)
+            }
+        }
+    };
+    let Some(sender) = sender else {
+        // The lock is released here: audit is safe.
+        if limited {
+            state.audit("run", device_id, &request_id, "RATE_LIMITED", "30/min");
+            return Err(ApiError::new("RATE_LIMITED", "30 run calls per minute"));
+        }
+        state.audit("run", device_id, &request_id, "DEVICE_OFFLINE", "link closed");
+        return Err(ApiError::new("DEVICE_OFFLINE", "device link is closed"));
     };
 
     if sender.send(frame).is_err() {

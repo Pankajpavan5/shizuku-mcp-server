@@ -78,6 +78,7 @@ impl RelayApp {
                 pending.push(e);
             }
         }
+        let mut idle = false;
         for e in pending {
             match e {
                 RelayEvent::Status(s) => self.conn = s,
@@ -87,9 +88,15 @@ impl RelayApp {
                 }
                 RelayEvent::Shizuku(s) => self.shizuku = s,
                 RelayEvent::Notice(msg) => {
+                    if msg.starts_with("idle 30m") {
+                        idle = true;
+                    }
                     self.push_notice(msg);
                 }
             }
+        }
+        if idle {
+            self.on_idle_disconnect();
         }
         self.drain_update();
     }
@@ -421,11 +428,13 @@ impl RelayApp {
     }
 
     fn drain_update(&mut self) {
-        if let Some(rx) = &self.update_rx {
-            if let Ok(u) = rx.try_recv() {
-                self.update_check = u;
-                self.update_rx = None;
-            }
+        let got = match &self.update_rx {
+            Some(rx) => rx.try_recv().ok(),
+            None => None,
+        };
+        if let Some(u) = got {
+            self.update_check = u;
+            self.update_rx = None;
         }
     }
 }

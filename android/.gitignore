@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+build/
+**/build/
+local.properties
+
+# cargo-ndk output (regenerated; not committed)
+app/src/main/jniLibs/
+**/jniLibs/
+
+# Rust
+**/target/
+
+# Keystores (env-provided for release; never commit)
+*.jks
+*.keystore
+*.pem
+
+# Android
+*.apk
+*.aab
+*.iml
+.idea/
