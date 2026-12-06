@@ -134,6 +134,7 @@ impl RelayApp {
     // --- rendering ---
 
     pub fn ui(&mut self, ctx: &egui::Context) {
+        ctx.set_visuals(egui::Visuals::dark());
         match self.screen {
             Screen::Home => self.home_ui(ctx),
             Screen::Settings => self.settings_ui(ctx),
@@ -168,9 +169,9 @@ impl RelayApp {
         egui::TopBottomPanel::top("status").show(ctx, |ui| {
             ui.add_space(6.0);
             let (label, color) = match self.conn {
-                ConnStatus::Connected => ("connected", egui::Color32::from_rgb(0x3F, 0xB9, 0x50)),
-                ConnStatus::Connecting => ("connecting", egui::Color32::from_rgb(0xD2, 0x99, 0x22)),
-                ConnStatus::Offline => ("offline", egui::Color32::from_rgb(0x8B, 0x94, 0x9E)),
+                ConnStatus::Connected => ("connected", egui::Color32::from_rgb(0x47, 0xC9, 0x7A)),
+                ConnStatus::Connecting => ("connecting", egui::Color32::from_rgb(0xE3, 0xA1, 0x3A)),
+                ConnStatus::Offline => ("offline", egui::Color32::from_rgb(0x7E, 0x8C, 0x9A)),
             };
             ui.horizontal(|ui| {
                 ui.colored_label(color, "●");
@@ -178,10 +179,10 @@ impl RelayApp {
             });
             // Shizuku state.
             let (sl, sc) = match self.shizuku {
-                ShizukuState::Granted => ("Shizuku: granted", egui::Color32::from_rgb(0x3F, 0xB9, 0x50)),
-                ShizukuState::Denied => ("Shizuku: denied", egui::Color32::from_rgb(0xD2, 0x99, 0x22)),
-                ShizukuState::Unavailable => ("Shizuku: unavailable", egui::Color32::from_rgb(0xF8, 0x51, 0x49)),
-                ShizukuState::Unknown => ("Shizuku: unknown", egui::Color32::from_rgb(0x8B, 0x94, 0x9E)),
+                ShizukuState::Granted => ("Shizuku: granted", egui::Color32::from_rgb(0x47, 0xC9, 0x7A)),
+                ShizukuState::Denied => ("Shizuku: denied", egui::Color32::from_rgb(0xE3, 0xA1, 0x3A)),
+                ShizukuState::Unavailable => ("Shizuku: unavailable", egui::Color32::from_rgb(0xF0, 0x5B, 0x5B)),
+                ShizukuState::Unknown => ("Shizuku: unknown", egui::Color32::from_rgb(0x7E, 0x8C, 0x9A)),
             };
             ui.colored_label(sc, sl);
 
@@ -334,7 +335,7 @@ impl RelayApp {
                         ui.weak(format!("Up to date (latest {v})."));
                     }
                     UpdateCheck::Available(v) => {
-                        ui.colored_label(egui::Color32::from_rgb(0x3F, 0xB9, 0x50), format!("Update available: {v}"));
+                        ui.colored_label(egui::Color32::from_rgb(0x47, 0xC9, 0x7A), format!("Update available: {v}"));
                     }
                     UpdateCheck::Failed(e) => {
                         ui.weak(format!("Update check failed: {e}"));

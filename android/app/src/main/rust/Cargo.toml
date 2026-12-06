@@ -18,7 +18,7 @@ egui-winit = "0.29.1"
 egui_glow = "0.29.1"
 glow = "0.14.1"
 glutin = "0.32.1"
-raw-window-handle = "0.6.5"
+raw-window-handle = "0.6.2"
 ndk-context = "0.1.1"
 
 # --- JNI bridge to thin Kotlin glue ---

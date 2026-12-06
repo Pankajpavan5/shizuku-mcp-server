@@ -1,13 +1,13 @@
 :root {
-  --bg: #0b0f10;
-  --bg-2: #12181a;
-  --bg-3: #182022;
-  --line: #263235;
-  --text: #e6efec;
-  --muted: #9aaca7;
-  --accent: #35d0a5;
-  --danger: #ff6b6b;
-  --warn: #f2c14e;
+  --bg: #0A0D11;
+  --bg-2: #11161C;
+  --bg-3: #171E26;
+  --line: #25303B;
+  --text: #E7EEF5;
+  --muted: #9EADBC;
+  --accent: #4FC3D7;
+  --danger: #F05B5B;
+  --warn: #E3A13A;
   --radius: 10px;
   --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace;
   --sans: Inter, "Segoe UI", Roboto, system-ui, sans-serif;
