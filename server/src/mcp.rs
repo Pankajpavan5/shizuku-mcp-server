@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::Duration;
 
 use axum::body::Bytes;
@@ -11,13 +12,14 @@ use serde_json::{json, Value};
 use crate::error::{ApiError, ApiResult};
 use crate::relay::request_frame;
 use crate::state::{
-    bearer, ct_eq, now_ms, random_hex, sha256, AppState, RelayEvent, MAX_COMMAND_BYTES,
+    bearer, ct_eq, now_ms, random_hex, sha256, AppState, McpSession, RelayEvent, MAX_COMMAND_BYTES,
     MAX_SCREENSHOT_BYTES, MAX_STDERR, MAX_STDOUT, RATE_LIMIT, RATE_WINDOW_MS,
 };
 
 const SESSION_HEADER: &str = "mcp-session-id";
 const MCP_IDLE_MS: i64 = 2 * 60 * 60 * 1000;
 const MCP_ABSOLUTE_MS: i64 = 8 * 60 * 60 * 1000;
+const MCP_SESSION_CAP: usize = 1024;
 
 fn json_response(value: Value, session: Option<String>) -> Response {
     let mut res = Json(value).into_response();
@@ -36,6 +38,28 @@ fn rpc_ok(id: Value, result: Value) -> Value {
 
 fn rpc_err(id: Value, code: i64, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
+}
+
+// Absent Origin is fine for non-browser clients; configured base is the allowlist.
+fn origin_allowed(headers: &HeaderMap, base: &str) -> bool {
+    let Some(origin) = headers.get("origin").and_then(|v| v.to_str().ok()) else {
+        return true;
+    };
+    let base = base.trim_end_matches('/');
+    base.is_empty() || origin.trim_end_matches('/') == base
+}
+
+fn cap_sessions(sessions: &mut HashMap<String, McpSession>) {
+    while sessions.len() >= MCP_SESSION_CAP {
+        let Some(oldest) = sessions
+            .iter()
+            .min_by_key(|(_, s)| s.last_ms)
+            .map(|(id, _)| id.to_string())
+        else {
+            break;
+        };
+        sessions.remove(&oldest);
+    }
 }
 
 // A cancelled HTTP request drops this future mid-dispatch, past the normal cleanup.
@@ -62,6 +86,10 @@ impl Drop for DispatchGuard {
 }
 
 pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: Bytes) -> Response {
+    if !origin_allowed(&headers, &state.cfg.public_base_url) {
+        state.audit("auth", "", "", "AUTH", "mcp: bad origin");
+        return (StatusCode::FORBIDDEN, "bad origin").into_response();
+    }
     let Some(token) = bearer(&headers) else {
         state.audit("auth", "", "", "AUTH", "mcp: missing bearer");
         return (StatusCode::UNAUTHORIZED, "missing mcp token").into_response();
@@ -77,6 +105,17 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
             return json_response(rpc_err(Value::Null, -32700, "parse error"), None);
         }
     };
+    if request.is_array() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(rpc_err(
+                Value::Null,
+                -32600,
+                "invalid request: batching not supported",
+            )),
+        )
+            .into_response();
+    }
     let id = request.get("id").cloned().unwrap_or(Value::Null);
     let method = request.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let params = request.get("params").cloned().unwrap_or(Value::Null);
@@ -101,6 +140,7 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
             d.mcp_sessions.retain(|_, s| {
                 now - s.last_ms <= MCP_IDLE_MS && now - s.created_ms <= MCP_ABSOLUTE_MS
             });
+            cap_sessions(&mut d.mcp_sessions);
             d.mcp_sessions.insert(
                 sid.clone(),
                 crate::state::McpSession {
@@ -681,5 +721,33 @@ mod tests {
     fn error_codes_stay_in_the_locked_set() {
         assert_eq!(static_code("SHIZUKU_DENIED"), "SHIZUKU_DENIED");
         assert_eq!(static_code("nope"), "INTERNAL");
+    }
+
+    #[test]
+    fn origin_check_respects_public_base_url() {
+        let mut headers = HeaderMap::new();
+        assert!(origin_allowed(&headers, "https://gw.example.com"));
+        headers.insert("origin", HeaderValue::from_static("https://gw.example.com"));
+        assert!(origin_allowed(&headers, "https://gw.example.com/"));
+        assert!(origin_allowed(&headers, ""));
+        assert!(!origin_allowed(&headers, "https://evil.example"));
+    }
+
+    #[test]
+    fn session_cap_drops_oldest_last_seen() {
+        let mut sessions = HashMap::new();
+        for i in 0..=MCP_SESSION_CAP {
+            sessions.insert(
+                format!("s{i}"),
+                McpSession {
+                    created_ms: 0,
+                    last_ms: i as i64,
+                    selected: None,
+                },
+            );
+        }
+        cap_sessions(&mut sessions);
+        assert_eq!(sessions.len(), MCP_SESSION_CAP);
+        assert!(!sessions.contains_key("s0"));
     }
 }

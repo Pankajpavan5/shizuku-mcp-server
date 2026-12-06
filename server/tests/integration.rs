@@ -480,3 +480,24 @@ async fn session_and_notification_status_codes() {
     assert_eq!(note.status(), reqwest::StatusCode::ACCEPTED);
     handle.abort();
 }
+
+#[tokio::test]
+async fn jsonrpc_batches_are_rejected() {
+    let (addr, _state, handle) = start().await;
+    let client = reqwest::Client::new();
+    let res = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .json(&json!([{"jsonrpc":"2.0","id":1,"method":"ping"}]))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), reqwest::StatusCode::BAD_REQUEST);
+    let body: Value = res.json().await.unwrap();
+    assert_eq!(body["error"]["code"], json!(-32600));
+    assert!(body["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("batching not supported"));
+    handle.abort();
+}

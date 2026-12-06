@@ -55,12 +55,24 @@ pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 pub fn bearer(headers: &axum::http::HeaderMap) -> Option<String> {
-    headers
+    let mut parts = headers
         .get(axum::http::header::AUTHORIZATION)?
         .to_str()
         .ok()?
-        .strip_prefix("Bearer ")
-        .map(|s| s.trim().to_string())
+        .split_whitespace();
+    if !parts.next()?.eq_ignore_ascii_case("Bearer") {
+        return None;
+    }
+    let token = parts.next()?.trim().to_string();
+    if token.is_empty() || parts.next().is_some() {
+        return None;
+    }
+    Some(token)
+}
+
+// Char-boundary-safe bound for device-supplied ring fields.
+fn truncate_field(s: &str) -> String {
+    s.chars().take(64).collect()
 }
 
 #[derive(Clone)]
@@ -241,8 +253,8 @@ impl AppState {
         d.audit.push_back(AuditRecord {
             ts_ms: now_ms(),
             kind: kind.into(),
-            device_id: device.into(),
-            request_id: request.into(),
+            device_id: truncate_field(device),
+            request_id: truncate_field(request),
             code: code.into(),
             detail: detail.chars().take(160).collect(),
         });
@@ -262,9 +274,9 @@ impl AppState {
         }
         d.commands.push_back(CommandRecord {
             ts_ms: now_ms(),
-            device_id: device.into(),
-            request_id: request.into(),
-            tool: tool.into(),
+            device_id: truncate_field(device),
+            request_id: truncate_field(request),
+            tool: truncate_field(tool),
             code: code.into(),
             duration_ms,
         });
@@ -347,5 +359,43 @@ mod tests {
     #[test]
     fn random_ids_differ() {
         assert_ne!(random_hex(16), random_hex(16));
+    }
+
+    #[test]
+    fn bearer_is_case_insensitive_and_strict() {
+        let mut headers = axum::http::HeaderMap::new();
+        headers.insert(
+            axum::http::header::AUTHORIZATION,
+            axum::http::HeaderValue::from_static("bearer abc"),
+        );
+        assert_eq!(bearer(&headers).as_deref(), Some("abc"));
+        headers.insert(
+            axum::http::header::AUTHORIZATION,
+            axum::http::HeaderValue::from_static("Bearer abc extra"),
+        );
+        assert_eq!(bearer(&headers), None);
+    }
+
+    #[test]
+    fn ring_fields_are_bounded() {
+        let cfg = Config {
+            relay_token_hash: [0; 32],
+            mcp_token_hash: [0; 32],
+            admin_token_hash: [0; 32],
+            host_window_ms: 120_000,
+            github_repo: String::new(),
+            app_release_tag: String::new(),
+            server_build: String::new(),
+            port: 0,
+            public_base_url: String::new(),
+        };
+        let state = AppState::new(cfg);
+        let big = "x".repeat(4096);
+        state.audit("test", &big, &big, "OK", &big);
+        state.record_command(&big, &big, &big, "OK", 1);
+        let d = state.data.lock().unwrap();
+        assert_eq!(d.audit.back().unwrap().device_id.len(), 64);
+        assert_eq!(d.audit.back().unwrap().request_id.len(), 64);
+        assert_eq!(d.commands.back().unwrap().tool.len(), 64);
     }
 }

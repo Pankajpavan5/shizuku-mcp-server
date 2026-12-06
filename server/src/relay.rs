@@ -121,11 +121,11 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
         return;
     }
 
-    let device_id = payload.device_id.trim().to_string();
-    let name = if payload.name.trim().is_empty() {
+    let device_id: String = payload.device_id.trim().chars().take(64).collect();
+    let name: String = if payload.name.trim().is_empty() {
         device_id.clone()
     } else {
-        payload.name.trim().to_string()
+        payload.name.trim().chars().take(128).collect()
     };
     let link_id = random_hex(8);
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<RelayOut>();
@@ -137,6 +137,9 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
     ) = {
         let mut d = state.data.lock().unwrap();
         let mut old_events = Vec::new();
+        let now = now_ms();
+        d.devices
+            .retain(|_, dev| dev.online || now - dev.last_seen_ms <= OFFLINE_AFTER_MS);
         let old_tx = d.devices.remove(&device_id).and_then(|d| d.tx);
         // Replace: the old link loses its commands.
         let old_pending: Vec<String> = d

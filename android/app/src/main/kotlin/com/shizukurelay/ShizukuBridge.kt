@@ -20,6 +20,7 @@ import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 
 object ShizukuBridge {
@@ -92,13 +93,13 @@ object ShizukuBridge {
             process = proc
 
             // Read both streams concurrently to avoid pipe-buffer deadlock.
-            var outBytes = ByteArray(0)
-            var errBytes = ByteArray(0)
+            val outBytes = AtomicReference<ByteArray>(ByteArray(0))
+            val errBytes = AtomicReference<ByteArray>(ByteArray(0))
             val outThread = Thread {
-                outBytes = readCapped(proc.inputStream, stdoutCap)
+                outBytes.set(readCapped(proc.inputStream, stdoutCap))
             }
             val errThread = Thread {
-                errBytes = readCapped(proc.errorStream, stderrCap)
+                errBytes.set(readCapped(proc.errorStream, stderrCap))
             }
             outThread.isDaemon = true
             errThread.isDaemon = true
@@ -127,8 +128,8 @@ object ShizukuBridge {
             }
 
             result.put("started", true)
-            result.put("stdout_b64", Base64.encodeToString(outBytes, Base64.NO_WRAP))
-            result.put("stderr_b64", Base64.encodeToString(errBytes, Base64.NO_WRAP))
+            result.put("stdout_b64", Base64.encodeToString(outBytes.get(), Base64.NO_WRAP))
+            result.put("stderr_b64", Base64.encodeToString(errBytes.get(), Base64.NO_WRAP))
             result.put("exit_code", exitCode)
             result.put("timed_out", !finished)
             result.put("error", JSONObject.NULL)
