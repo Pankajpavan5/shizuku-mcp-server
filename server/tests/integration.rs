@@ -556,7 +556,10 @@ async fn protocol_version_header_is_validated() {
         .unwrap();
     assert_eq!(bad.status(), reqwest::StatusCode::BAD_REQUEST);
     let body: Value = bad.json().await.unwrap();
-    assert_eq!(body["error"]["message"], json!("unsupported protocol version"));
+    assert_eq!(
+        body["error"]["message"],
+        json!("unsupported protocol version")
+    );
 
     let good = client
         .post(format!("http://{addr}/mcp"))

@@ -123,9 +123,7 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
     let method = request.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let params = request.get("params").cloned().unwrap_or(Value::Null);
 
-    if method.is_empty()
-        && (request.get("result").is_some() || request.get("error").is_some())
-    {
+    if method.is_empty() && (request.get("result").is_some() || request.get("error").is_some()) {
         return StatusCode::ACCEPTED.into_response();
     }
     if request.get("jsonrpc").and_then(|v| v.as_str()) != Some("2.0") || method.is_empty() {
