@@ -570,6 +570,7 @@ async fn protocol_version_header_is_validated() {
             "mcp-protocol-version",
             HeaderValue::from_bytes(b"\xff").unwrap(),
         )
+        .json(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}))
         .send()
         .await
         .unwrap();
