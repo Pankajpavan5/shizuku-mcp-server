@@ -88,7 +88,7 @@ object ShizukuBridge {
                 if (env == null || env.isEmpty()) null else env
             val workDir: String? = if (dir.isEmpty()) null else dir
 
-            val proc: Process = rikka.shizuku.Shizuku.newProcess(cmd, envArr, workDir)
+            val proc: Process = newProcess(cmd, envArr, workDir)
             process = proc
 
             // Read both streams concurrently to avoid pipe-buffer deadlock.
@@ -143,6 +143,27 @@ object ShizukuBridge {
             try { process?.destroy() } catch (t: Throwable) {}
         }
         return result.toString()
+    }
+
+    /**
+     * Shizuku 13.1.5 made `Shizuku.newProcess` private (deprecated in favour of
+     * UserService). We keep the single-process model and call it reflectively;
+     * this is thin glue, all exec policy stays in Rust.
+     */
+    @Suppress("PrivateAPI")
+    private fun newProcess(
+        cmd: Array<String>,
+        env: Array<String>?,
+        dir: String?,
+    ): Process {
+        val m = rikka.shizuku.Shizuku::class.java.getDeclaredMethod(
+            "newProcess",
+            Array<String>::class.java,
+            Array<String>::class.java,
+            String::class.java,
+        )
+        m.isAccessible = true
+        return m.invoke(null, cmd, env, dir) as Process
     }
 
     /** Read up to cap+1 bytes, then drain the rest discarding it. */
