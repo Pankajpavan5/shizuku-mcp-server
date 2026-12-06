@@ -138,8 +138,15 @@ fn is_loopback_ws(t: &str) -> bool {
     if authority.is_empty() || authority.contains('@') {
         return false;
     }
-    let host = if let Some(end) = authority.strip_prefix('[').and_then(|a| a.find(']')) {
-        &authority[1..end + 1]
+    let host = if let Some(rest) = authority.strip_prefix('[') {
+        let Some(end) = rest.find(']') else {
+            return false;
+        };
+        let after = &rest[end + 1..];
+        if !after.is_empty() && !after.starts_with(':') {
+            return false;
+        }
+        &rest[..end]
     } else {
         authority.split(':').next().unwrap_or_default()
     };
@@ -159,6 +166,7 @@ mod tests {
         assert!(!is_loopback_ws("ws://127.0.0.1.evil.example/relay"));
         assert!(!is_loopback_ws("ws://localhost.evil.example/relay"));
         assert!(!is_loopback_ws("ws://127.0.0.1@evil.example/relay"));
+        assert!(!is_loopback_ws("ws://[::1].evil.example/relay"));
         assert!(!is_loopback_ws("ws://evil.example/relay"));
         assert!(!is_loopback_ws("wss://127.0.0.1/relay"));
     }
