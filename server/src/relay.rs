@@ -116,12 +116,17 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
 
     let payload: RegisterPayload =
         serde_json::from_value(register.payload.clone()).unwrap_or_default();
-    if payload.device_id.trim().is_empty() || payload.protocol != PROTOCOL {
+    let device_id_raw = payload.device_id.trim();
+    if device_id_raw.is_empty()
+        || device_id_raw.chars().count() > 64
+        || payload.protocol != PROTOCOL
+    {
+        state.audit("relay", "", "", "PROTOCOL", "bad register");
         close(&mut socket, 1008, "bad register").await;
         return;
     }
 
-    let device_id: String = payload.device_id.trim().chars().take(64).collect();
+    let device_id = device_id_raw.to_string();
     let name: String = if payload.name.trim().is_empty() {
         device_id.clone()
     } else {
@@ -154,17 +159,17 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
             }
         }
         let info = DeviceInfo {
-            android_version: payload.android_version,
+            android_version: payload.android_version.chars().take(256).collect(),
             sdk: payload.sdk,
-            model: payload.model,
-            manufacturer: payload.manufacturer,
-            abi: payload.abi,
+            model: payload.model.chars().take(256).collect(),
+            manufacturer: payload.manufacturer.chars().take(256).collect(),
+            abi: payload.abi.chars().take(256).collect(),
             uptime_ms: payload.uptime_ms,
         };
         let entry = Device {
             device_id: device_id.clone(),
             name: name.clone(),
-            app_version: payload.app_version.clone(),
+            app_version: payload.app_version.chars().take(256).collect(),
             info,
             online: true,
             link_id: link_id.clone(),

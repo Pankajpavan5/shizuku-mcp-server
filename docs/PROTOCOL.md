@@ -146,7 +146,7 @@ Supported methods: `initialize`, `notifications/initialized`, `ping`,
 `initialize` result:
 
 ```json
-{"protocolVersion":"2025-03-26",
+{"protocolVersion":"2025-06-18",
  "capabilities":{"tools":{}},
  "serverInfo":{"name":"shizuku-gateway","version":"1.0.0"}}
 ```

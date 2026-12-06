@@ -143,7 +143,7 @@ curl -s http://127.0.0.1:10000/mcp \
 ```
 
 Point any MCP streamable-HTTP client at `http://HOST/mcp` with the bearer token;
-`protocolVersion` is `2025-03-26`, `serverInfo.name` is `shizuku-gateway`.
+`protocolVersion` is `2025-06-18`, `serverInfo.name` is `shizuku-gateway`.
 
 ## Environment variables (server)
 
@@ -159,7 +159,7 @@ Point any MCP streamable-HTTP client at `http://HOST/mcp` with the bearer token;
 | `SERVER_BUILD` | no | `dev` | Build label on `/version` and the dashboard |
 | `ALLOWED_COMMANDS` | no | unset | Opt-in exact-match allowlist, one entry per line; unset/empty = all commands allowed; an entry containing one of `;`, `|`, `&`, `$`, a backtick, a newline, `<`, `>`, `(`, `)` fails closed and blocks every command |
 | `COOKIE_SECURE` | no | on | Set to `0` to drop the `Secure` cookie flag (plain-HTTP local testing only) |
-| `PUBLIC_BASE_URL` | no | empty | Read into config, currently unused |
+| `PUBLIC_BASE_URL` | no | empty | Allowlisted Origin for `/mcp` GET/POST/DELETE; empty allows all |
 
 App build signing (optional): `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
 `KEY_PASSWORD` — all four present and the file existing switches release
@@ -241,5 +241,5 @@ is read from the Actions page — this README does not assert it.
   page tag link and the in-app `releases/latest` check both resolve. The asset
   is debug-signed (no release keystore secrets are configured). A tag push
   passes the `paths` filter — verified with `v1.0`.
-- `PUBLIC_BASE_URL` is unused; no `Cargo.lock` or `gradle-wrapper.jar` is
-  committed.
+- `PUBLIC_BASE_URL` gates `/mcp` Origin on GET/POST/DELETE and is set in
+  `render.yaml`; no `Cargo.lock` or `gradle-wrapper.jar` is committed.

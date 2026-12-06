@@ -41,7 +41,7 @@ fn rpc_err(id: Value, code: i64, message: &str) -> Value {
 }
 
 // Absent Origin is fine for non-browser clients; configured base is the allowlist.
-fn origin_allowed(headers: &HeaderMap, base: &str) -> bool {
+pub(crate) fn origin_allowed(headers: &HeaderMap, base: &str) -> bool {
     let Some(origin) = headers.get("origin").and_then(|v| v.to_str().ok()) else {
         return true;
     };
@@ -152,7 +152,7 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
         }
         state.audit("mcp", "", "", "OK", "initialize");
         let result = json!({
-            "protocolVersion": "2025-03-26",
+            "protocolVersion": "2025-06-18",
             "capabilities": {"tools": {}},
             "serverInfo": {"name": "shizuku-gateway", "version": env!("CARGO_PKG_VERSION")}
         });
@@ -204,6 +204,10 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
 }
 
 pub async fn mcp_delete(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if !origin_allowed(&headers, &state.cfg.public_base_url) {
+        state.audit("auth", "", "", "AUTH", "mcp delete: bad origin");
+        return (StatusCode::FORBIDDEN, "bad origin").into_response();
+    }
     let Some(token) = bearer(&headers) else {
         state.audit("auth", "", "", "AUTH", "mcp delete: missing bearer");
         return (StatusCode::UNAUTHORIZED, "missing mcp token").into_response();

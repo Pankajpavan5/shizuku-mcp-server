@@ -501,3 +501,27 @@ async fn jsonrpc_batches_are_rejected() {
         .contains("batching not supported"));
     handle.abort();
 }
+
+#[tokio::test]
+async fn origin_check_covers_all_mcp_methods() {
+    let mut cfg = config();
+    cfg.public_base_url = "https://gw.example.com".into();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let router = app(AppState::new(cfg));
+    let handle = tokio::spawn(async move {
+        let _ = axum::serve(listener, router).await;
+    });
+    let client = reqwest::Client::new();
+    let url = format!("http://{addr}/mcp");
+    for req in [client.get(&url), client.post(&url), client.delete(&url)] {
+        let res = req
+            .bearer_auth(MCP)
+            .header("origin", "https://evil.example")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), reqwest::StatusCode::FORBIDDEN);
+    }
+    handle.abort();
+}

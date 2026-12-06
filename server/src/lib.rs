@@ -5,7 +5,7 @@ pub mod relay;
 pub mod state;
 
 use axum::extract::State;
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -73,7 +73,11 @@ async fn login_get(headers: axum::http::HeaderMap) -> Response {
 }
 
 /// Streamable HTTP has no server-to-client stream here: GET is 405, not 404.
-async fn mcp_get() -> Response {
+async fn mcp_get(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if !crate::mcp::origin_allowed(&headers, &state.cfg.public_base_url) {
+        state.audit("auth", "", "", "AUTH", "mcp get: bad origin");
+        return (StatusCode::FORBIDDEN, "bad origin").into_response();
+    }
     let mut res = (StatusCode::METHOD_NOT_ALLOWED, "method not allowed").into_response();
     res.headers_mut().insert(
         axum::http::header::ALLOW,

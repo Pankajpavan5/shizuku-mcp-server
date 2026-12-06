@@ -36,7 +36,7 @@ Dashboard login: `http://127.0.0.1:10000/dashboard/login` with `ADMIN_TOKEN`.
 
 Useful env vars: `HOST_WINDOW_MS` (default 120000, minimum 7000), `GITHUB_REPO`,
 `APP_RELEASE_TAG`, `SERVER_BUILD`, `ALLOWED_COMMANDS`, `COOKIE_SECURE`,
-`PUBLIC_BASE_URL` (read, currently unused).
+`PUBLIC_BASE_URL` (used for `/mcp` Origin validation).
 
 ## 2. Server tests and lint
 

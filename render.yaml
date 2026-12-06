@@ -21,3 +21,5 @@ services:
         value: "v1.0"
       - key: SERVER_BUILD
         value: "dev"
+      - key: PUBLIC_BASE_URL
+        value: "https://shizuku-gateway.onrender.com"

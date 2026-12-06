@@ -172,6 +172,6 @@ is 8.5.0.
 - Device may answer `ok:false` with a partial `result` on `COMMAND_TIMEOUT`;
   the server returns that partial `result` and truncates `stdout`/`stderr` to
   `MAX_STDOUT`/`MAX_STDERR` as a backstop.
-- `PUBLIC_BASE_URL` is read into `Config` and never used.
-- `PONG_WINDOW_MS` and `PUBLIC_BASE_URL` remain unused; `RATE_LIMIT`,
+- `PUBLIC_BASE_URL` allowlists `/mcp` Origin on GET/POST/DELETE.
+- `PONG_WINDOW_MS` remains unused; `RATE_LIMIT`,
   `RATE_WINDOW_MS`, `MAX_STDOUT` and `MAX_STDERR` are now enforced.
