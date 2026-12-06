@@ -16,8 +16,10 @@ Shizuku Gateway has two parts, one wire contract:
 `Pankajpavan5/shizuku-mcp-server` (public; APK download and in-app update check
 need anonymous access).
 
-Not claimed anywhere in this repo: production deployment, passing CI, or execution
-on a real device. Integration tests use a fake relay client, not a phone.
+Verified in this task: server CI (clippy, tests, release build, Docker) and the
+Android APK CI both pass, and release `v1.0` exists with an APK asset. Not
+verified: production deployment and execution on a real device. Integration
+tests use a fake relay client, not a phone.
 
 ## Architecture
 
@@ -150,8 +152,9 @@ is 8.5.0.
   cargo-ndk 3.5.4 build, `assembleDebug`, artifact upload with
   `if-no-files-found: error`.
 - Release gate: job runs only `if: startsWith(github.ref, 'refs/tags/v')`, after
-  `apk`, publishing `app-debug.apk` (the debug-signed APK) via
-  `softprops/action-gh-release@v2`.
+  `apk`, publishing `shizuku-relay-<tag>-debug.apk` via
+  `softprops/action-gh-release@v2`. Verified: tag `v1.0` produced release
+  `v1.0` with that asset.
 - Read actual CI status from the Actions page; this repo's docs do not assert
   that CI is green.
 
@@ -170,8 +173,5 @@ is 8.5.0.
   the server returns that partial `result` and truncates `stdout`/`stderr` to
   `MAX_STDOUT`/`MAX_STDERR` as a backstop.
 - `PUBLIC_BASE_URL` is read into `Config` and never used.
-- `RATE_LIMIT`, `RATE_WINDOW_MS` and `PONG_WINDOW_MS` in `state.rs` are
-  declared but unused (rate-limit literals live in `mcp.rs`;
-  `MAX_STDOUT`/`MAX_STDERR` are enforced).
-- Whether the `paths` filter in `android.yml` lets a pure tag push through is
-  unverified; check the release exists after tagging.
+- `PONG_WINDOW_MS` and `PUBLIC_BASE_URL` remain unused; `RATE_LIMIT`,
+  `RATE_WINDOW_MS`, `MAX_STDOUT` and `MAX_STDERR` are now enforced.

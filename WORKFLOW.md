@@ -120,16 +120,16 @@ git push origin v1.1
 3. `android.yml` triggers on `tags: ["v*"]` (plus `permissions: contents: write`).
    Job `release` runs only when `startsWith(github.ref, 'refs/tags/v')`, after
    `apk`, downloads artifact `shizuku-relay-debug-apk`, and publishes
-   `app-debug.apk` to a GitHub release with generated notes
+   `shizuku-relay-<tag>-debug.apk` to a GitHub release with generated notes
    (`softprops/action-gh-release@v2`).
 4. The landing page download button and `/version` follow `GITHUB_REPO` +
    `APP_RELEASE_TAG`; the in-app update check reads the repo's
    `releases/latest`. Set `APP_RELEASE_TAG` (e.g. `v1.1`) in Render to point the
    app at the new tag.
 
-Notes: the published APK is the debug-signed one. Whether the `paths` filter lets
-a tag push whose commits touch only `server/**` through is unverified — confirm
-the release exists after tagging.
+Notes: the published APK is the debug-signed one. A tag push triggers the
+`apk` and `release` jobs even when its commits touch only `server/**`; verified
+with tag `v1.0` (release asset `shizuku-relay-v1.0-debug.apk`).
 
 ## 5. Deploy to Render
 

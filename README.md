@@ -235,8 +235,9 @@ is read from the Actions page — this README does not assert it.
   through Java reflection. Re-check that reflection point on a Shizuku API bump.
 - A device answer of `ok:false` with a partial `result` is returned to the MCP
   client; server-side `MAX_STDOUT`/`MAX_STDERR` truncation is the backstop.
-- Whether a tag push passes the `paths` filter in `android.yml` is unverified —
-  check that the release exists after tagging. The release job publishes the
-  debug-signed `app-debug.apk`.
+- Release `v1.0` is published with `shizuku-relay-v1.0-debug.apk`; the landing
+  page tag link and the in-app `releases/latest` check both resolve. The asset
+  is debug-signed (no release keystore secrets are configured). A tag push
+  passes the `paths` filter — verified with `v1.0`.
 - `PUBLIC_BASE_URL` is unused; no `Cargo.lock` or `gradle-wrapper.jar` is
   committed.
