@@ -115,7 +115,7 @@ phone: exec.rs -> ShizukuBridge.kt -> Shizuku.newProcess("/system/bin/sh -c ..."
 ```sh
 # server: lint, test, release build, image (exactly what CI runs, cwd server/)
 cd server
-cargo clippy --all-targets
+cargo clippy --all-targets -- -D warnings
 cargo test --all-targets
 cargo build --release
 docker build -t shizuku-gateway:ci .
@@ -146,8 +146,8 @@ is 8.5.0.
 - Device-selection gate: >1 online device and no `device` argument →
   `DEVICE_REQUIRED`.
 - Server CI gate (`.github/workflows/server.yml`, triggers on `server/**`):
-  clippy, test, release build, `docker build`. No `cargo fmt` step (commit
-  `f1b1a15` dropped the format gate).
+  `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`,
+  test, release build, `docker build`.
 - Android CI gate (`.github/workflows/android.yml`, triggers on `android/**`):
   cargo-ndk 3.5.4 build, `assembleDebug`, artifact upload with
   `if-no-files-found: error`.

@@ -39,7 +39,7 @@ android/    Shizuku Relay app: rust/ (all logic), 3 Kotlin glue files,
             Gradle config, README.md
 docs/       PROJECT_SPEC.md, PROTOCOL.md
 design/     UI design material (mockups, tokens, theme) — not shipped
-.github/    workflows: server.yml (clippy/test/build/docker), android.yml (APK)
+.github/    workflows: server.yml (fmt/clippy/test/build/docker), android.yml (APK)
 render.yaml Render blueprint (Docker web service, /health check)
 ```
 
@@ -170,7 +170,7 @@ signing; otherwise the debug keystore is used. Keystores are never committed.
 ```sh
 # server (what CI runs, cwd server/)
 cd server
-cargo clippy --all-targets
+cargo clippy --all-targets -- -D warnings
 cargo test --all-targets
 cargo build --release
 docker build -t shizuku-gateway:ci .
@@ -183,7 +183,7 @@ cd ../../../..
 gradle -p android :app:assembleDebug --no-daemon --stacktrace
 ```
 
-CI: `server.yml` runs clippy, tests, release build and a Docker build on changes
+CI: `server.yml` runs format check, clippy (`-D warnings`), tests, release build and a Docker build on changes
 to `server/**`; `android.yml` builds the APK on changes to `android/**` (and on
 `v*` tags, where a `release` job publishes `shizuku-relay-<tag>-debug.apk`). Whether CI is green
 is read from the Actions page — this README does not assert it.

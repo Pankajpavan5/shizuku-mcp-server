@@ -44,15 +44,18 @@ Exact CI steps, working directory `server/`:
 
 ```sh
 cd server
-cargo clippy --all-targets
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
 cargo test --all-targets
 cargo build --release
 docker build -t shizuku-gateway:ci .
 ```
 
 Tests cover unit tests in `state.rs`, `mcp.rs`, `dashboard.rs` plus
-`tests/integration.rs` (health/auth, a fake-relay WebSocket `run` roundtrip through
-MCP, device selection, admin hash). There is no `cargo fmt` gate in CI.
+`tests/integration.rs` (health/auth, fake-relay `run` roundtrip, partial
+`COMMAND_TIMEOUT` output + cap, DELETE auth, `GET /mcp` 405, `INVALID_ARGUMENT`
+code, device selection, admin hash). CI also enforces `cargo fmt --check` and
+clippy with `-D warnings`.
 
 ## 3. Android APK build (local and CI)
 
@@ -206,7 +209,7 @@ permission.
 8. **Tests** — update `server/src/mcp.rs` unit test
    `tool_list_has_four_tools` (it asserts exactly four names), add a
    fake-relay roundtrip in `server/tests/integration.rs` (copy the `run` test),
-   and run `cargo clippy --all-targets && cargo test --all-targets`. The android
+   and run `cargo clippy --all-targets -- -D warnings && cargo test --all-targets`. The android
    side has only the APK build gate; real-device behaviour stays unverified.
 9. **Docs** — `docs/PROJECT_SPEC.md` (tool list), `android/README.md` (behaviour
    section), then `README.md`.
@@ -216,7 +219,8 @@ permission.
 Every change passes, in order:
 
 1. **Server CI** (`.github/workflows/server.yml`, triggers on `server/**`):
-   `cargo clippy --all-targets` → `cargo test --all-targets` →
+   `cargo fmt --all -- --check` → `cargo clippy --all-targets -- -D warnings` →
+   `cargo test --all-targets` →
    `cargo build --release` → `docker build -t shizuku-gateway:ci .`.
    No formatting gate.
 2. **Android CI** (`.github/workflows/android.yml`, triggers on `android/**`):

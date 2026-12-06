@@ -14,6 +14,9 @@ Walked from the real tree. Excludes `.git/`, `target/`, `build/`, `.gradle/`,
 | `WORKFLOW.md` | Dev workflow: run, test, CI, release, deploy, adding a tool |
 | `render.yaml` | Render blueprint: one Docker web service `shizuku-gateway`, free plan, `/health` health check, env vars |
 | `.gitignore` | Ignores `target/`, Gradle/IDE build output, `.env`, `*.apk`, `*.aab`, `*.jks`, `*.keystore`, logs |
+| `.github/workflows/format.yml` | Manual (`workflow_dispatch`) helper: runs `cargo fmt --all` on `server/` and pushes the result |
+| `.github/workflows/server.yml` | Server CI: fmt check, clippy `-D warnings`, tests, release build, Docker build |
+| `.github/workflows/android.yml` | Android CI: cargo-ndk build, `assembleDebug`, APK artifact; tag pushes add the release job |
 
 ## server/ — Rust MCP gateway (crate `shizuku-gateway`)
 
