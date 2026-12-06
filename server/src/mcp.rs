@@ -489,7 +489,7 @@ async fn dispatch(
         return Err(ApiError::new("DEVICE_OFFLINE", "device link is closed"));
     };
 
-    if sender.send(frame).is_err() {
+    if sender.send(crate::state::RelayOut::Text(frame)).is_err() {
         state.data.lock().unwrap().pending.remove(&request_id);
         state.release_slot(device_id, &request_id);
         state.audit("run", device_id, &request_id, "DEVICE_OFFLINE", "send failed");

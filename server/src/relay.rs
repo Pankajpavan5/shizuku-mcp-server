@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::state::{
-    bearer, ct_eq, now_ms, random_hex, sha256, AppState, Device, DeviceInfo, RelayEvent,
+    bearer, ct_eq, now_ms, random_hex, sha256, AppState, Device, DeviceInfo, RelayEvent, RelayOut,
     OFFLINE_AFTER_MS, PING_EVERY_MS, PROTOCOL,
 };
 
@@ -128,12 +128,16 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
         payload.name.trim().to_string()
     };
     let link_id = random_hex(8);
-    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<RelayOut>();
 
     // 2. Insert or replace the device link.
-    let replaced_events: Vec<(tokio::sync::oneshot::Sender<RelayEvent>, i64, String)> = {
+    let (replaced_events, replaced_tx): (
+        Vec<(tokio::sync::oneshot::Sender<RelayEvent>, i64, String)>,
+        Option<tokio::sync::mpsc::UnboundedSender<RelayOut>>,
+    ) = {
         let mut d = state.data.lock().unwrap();
         let mut old_events = Vec::new();
+        let old_tx = d.devices.remove(&device_id).and_then(|d| d.tx);
         // Replace: the old link loses its commands.
         let old_pending: Vec<String> = d
             .pending
@@ -168,8 +172,11 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
             run_times: Default::default(),
         };
         d.devices.insert(device_id.clone(), entry);
-        old_events
+        (old_events, old_tx)
     };
+    if let Some(old_tx) = replaced_tx {
+        let _ = old_tx.send(RelayOut::Close(4001));
+    }
     for (sender, deadline, token) in replaced_events {
         let _ = sender.send(RelayEvent::Disconnected);
         spawn_release(state.clone(), device_id.clone(), token, deadline);
@@ -181,7 +188,7 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
     let presence = frame_json(
         "presence",
         &random_hex(8),
-        json!({"online": online, "truncated": truncated}),
+        json!({"online": online, "truncated": truncated, "register_ack": true}),
     );
     if send_text(&mut socket, presence).await.is_err() {
         mark_offline(&state, &device_id, &link_id);
@@ -244,10 +251,14 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
             }
             outbound = rx.recv() => {
                 match outbound {
-                    Some(text) => {
+                    Some(RelayOut::Text(text)) => {
                         if send_text(&mut socket, text).await.is_err() {
                             break;
                         }
+                    }
+                    Some(RelayOut::Close(code)) => {
+                        close(&mut socket, code, "replaced by newer link").await;
+                        break;
                     }
                     None => break,
                 }

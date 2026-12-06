@@ -54,7 +54,9 @@ Protocol: `docs/PROTOCOL.md`. Spec: `docs/PROJECT_SPEC.md`.
 | `dev.rikka.shizuku:provider` | **13.1.5** |
 | `kotlin-stdlib` | 1.9.24 |
 
-Shizuku execution via `rikka.shizuku.Shizuku.newProcess(...)`.
+Shizuku execution via `rikka.shizuku.Shizuku.newProcess(...)`. `newProcess` is
+private in 13.1.5 (deprecated in favour of `UserService`), so
+`ShizukuBridge.kt` invokes it through Java reflection.
 
 ---
 
@@ -74,7 +76,7 @@ cargo install cargo-ndk   # or use a pinned version in CI
 ```
 
 If `./gradlew` is absent, generate the wrapper once (network) with a Gradle 8.7
-install: `gradle wrapper --gradle-version 8.5`. The wrapper
+install: `gradle wrapper --gradle-version 8.7`. The wrapper
 `gradle-wrapper.properties` is committed; `gradle-wrapper.jar` is not (no
 network on the authoring machine).
 
@@ -278,22 +280,23 @@ expect one or two fix rounds:
 3. **glutin EGL on Android**: `Display::new(..., Egl)`, `find_configs`,
    `SurfaceAttributesBuilder`, `ContextApi::Gles(Some(Version::new(2,0)))`,
    `make_current`, `surface.swap_buffers`, `glow::Context::from_loader_function`
-   + `GlDisplay::get_proc_address`. `Surface::resize`. Painter `set_size` +
+   + `GlDisplay::get_proc_address`. `Surface::resize`. Painter
    `paint_and_update_textures([u32;2], ppp, clipped, textures_delta)`.
 4. **egui-winit 0.29** `State::new(...6 args...)`, `take_egui_input`,
    `on_window_event`, `handle_platform_output`. `Context::tessellate`.
-5. **tungstenite 0.24** `connect`, `IntoClientRequest`, `http::HeaderValue`,
-   `WebSocket::split` → `(WebSocketReader, WebSocketWriter)`, `Message::Text`,
-   `ws-level auto-pong`, `close`, `flush`, `Stream` enum. Single-threaded
-   reader + shared `Mutex<WebSocketWriter>`. Reader lingering after disconnect
-   handled via `generation`. **Not** async; app-level 30s ping honored as long
-   as relay thread isn't blocked (exec runs on separate worker threads).
+5. **tungstenite 0.24 (handshake + rustls-tls-webpki-roots)**: `connect`,
+   `IntoClientRequest`, `WebSocket<MaybeTlsStream<TcpStream>>`, `Message::Text`,
+   ws-level auto-pong, `close`, `flush`. One I/O thread owns the socket; a 250 ms
+   read timeout lets it drain completed responses between reads. No split reader
+   or shared writer. **Not** async; exec runs on separate worker threads.
 6. **Shizuku 13.1.5**: `rikka.shizuku.Shizuku.{pingBinder,isPreV11,
    checkSelfPermission,requestPermission,getVersion,newProcess}`;
    `ShizukuRemoteProcess extends Process`; `destroy`, `destroyForcibly`,
    `waitFor(long,TimeUnit)`, `exitValue`, `getInputStream`, `getErrorStream`;
-   `PackageManager.PERMISSION_GRANTED`; `ShizukuProvider`. `newProcess`
-   deprecated-but-present in 13.1.5 (requirement pins it). `dir` null handling.
+   `PackageManager.PERMISSION_GRANTED`; `ShizukuProvider`. `newProcess` is
+   private in 13.1.5; `ShizukuBridge.kt` calls it via
+   `getDeclaredMethod("newProcess", ...)` + `isAccessible = true`. `dir` null
+   handling.
 7. **JNI/classloader**: app classes resolved via `context.getClassLoader().
    loadClass`, not `find_class`, on native threads. `ndk_context`. JObject
    array marshalling. GlobalRef caching. (jni 0.21 `JObjectArray`→`JObject`

@@ -134,6 +134,11 @@ pub struct DeviceInfo {
     pub uptime_ms: i64,
 }
 
+pub enum RelayOut {
+    Text(String),
+    Close(u16),
+}
+
 pub struct Device {
     pub device_id: String,
     pub name: String,
@@ -141,7 +146,7 @@ pub struct Device {
     pub info: DeviceInfo,
     pub online: bool,
     pub link_id: String,
-    pub tx: Option<mpsc::UnboundedSender<String>>,
+    pub tx: Option<mpsc::UnboundedSender<RelayOut>>,
     pub busy_token: Option<String>,
     pub last_seen_ms: i64,
     pub connected_at_ms: i64,

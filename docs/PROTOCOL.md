@@ -52,8 +52,8 @@ Valid types: `register`, `ping`, `pong`, `request`, `response`, `presence`,
 `android_version`, `sdk`, `model`, `manufacturer`, `abi` and `uptime_ms` are
 optional but the server uses them for the `device_info` tool. Send them.
 
-4. Server replies with `register_ack` payload inside a `presence` frame, then an
-   immediate `ping`.
+4. Server replies with a `presence` frame containing the online snapshot and
+   `register_ack: true`, then an immediate `ping`.
 
 `device_id` is stable (`Settings.Secure.ANDROID_ID`). A second connection with
 the same id replaces the old link; the old socket closes with code 4001.
@@ -131,7 +131,6 @@ Error:
 |---|---|
 | 1000 | normal close |
 | 1008 | auth/protocol/keepalive failure |
-| 1011 | server restart |
 | 4001 | replaced by a newer link for the same device |
 
 ## 3. MCP
