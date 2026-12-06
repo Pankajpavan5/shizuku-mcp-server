@@ -54,6 +54,13 @@ jobs:
           name: shizuku-relay-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Assemble release APK
+        run: gradle -p android :app:assembleRelease --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shizuku-relay-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -63,9 +70,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: shizuku-relay-debug-apk
-      - name: Name asset
-        run: cp app-debug.apk "shizuku-relay-${GITHUB_REF_NAME}-debug.apk"
+      - uses: actions/download-artifact@v4
+        with:
+          name: shizuku-relay-release-apk
+      - name: Name assets
+        run: |
+          cp app-debug.apk "shizuku-relay-${GITHUB_REF_NAME}-debug.apk"
+          cp app-release.apk "shizuku-relay-${GITHUB_REF_NAME}-release.apk"
       - uses: softprops/action-gh-release@v2
         with:
-          files: "shizuku-relay-${{ github.ref_name }}-debug.apk"
+          files: |
+            shizuku-relay-${{ github.ref_name }}-debug.apk
+            shizuku-relay-${{ github.ref_name }}-release.apk
           generate_release_notes: true
