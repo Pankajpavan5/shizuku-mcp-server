@@ -1,4 +1,4 @@
-FROM rust:1.84-slim AS build
+FROM rust:1.86-slim AS build
 WORKDIR /app
 COPY Cargo.toml ./
 COPY src ./src
