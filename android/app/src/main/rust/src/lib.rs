@@ -25,12 +25,13 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
-use glutin::config::{ConfigTemplateBuilder, GlConfig};
+use glutin::config::ConfigTemplateBuilder;
 use glutin::context::{
     ContextApi, ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext, Version,
 };
 use glutin::display::{Display, DisplayApiPreference, GlDisplay};
 use glutin::surface::{GlSurface, Surface, SurfaceAttributesBuilder, WindowSurface};
+use glow::HasContext;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
 /// winit's android-activity re-export. We also depend on android-activity.
@@ -78,7 +79,7 @@ impl AndroidRelayApp {
         );
 
         // --- GL setup (GLES2) ---
-        let raw_display = event_loop.display_handle().expect("display handle").raw_display_handle();
+        let raw_display = event_loop.display_handle().expect("display handle").as_raw();
         let display = unsafe { Display::new(raw_display, DisplayApiPreference::Egl) }
             .expect("create EGL display");
 
@@ -86,7 +87,7 @@ impl AndroidRelayApp {
             .with_alpha_size(8)
             .with_depth_size(0)
             .with_stencil_size(0);
-        let config = unsafe { display.find_configs(template) }
+        let config = unsafe { display.find_configs(template.build()) }
             .expect("find configs")
             .next()
             .expect("a GL config");
@@ -159,7 +160,6 @@ impl AndroidRelayApp {
             gl_state.gl.clear(glow::COLOR_BUFFER_BIT);
         }
 
-        gl_state.painter.set_size(pw, ph);
         gl_state.painter.paint_and_update_textures(
             [pw, ph],
             ppp,
@@ -174,7 +174,6 @@ impl AndroidRelayApp {
         if let Some(g) = &mut self.gl {
             if let (Some(nw), Some(nh)) = (NonZeroU32::new(w.max(1)), NonZeroU32::new(h.max(1))) {
                 g.surface.resize(&g.context, nw, nh);
-                g.painter.set_size(w.max(1), h.max(1));
             }
         }
         if let Some(win) = &self.window {

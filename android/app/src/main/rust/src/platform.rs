@@ -48,10 +48,10 @@ pub fn with_env<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<
 
     // Prefer application context if available.
     let app_ctx = match env.call_method(&ctx_obj, "getApplicationContext", "()Landroid/content/Context;", &[]) {
-        Ok(v) => v.l().unwrap_or_else(|_| ctx_obj.clone()),
+        Ok(v) => v.l().unwrap_or_else(|_| unsafe { JObject::from_raw(raw) }),
         Err(_) => {
             let _ = env.exception_clear();
-            ctx_obj.clone()
+            unsafe { JObject::from_raw(raw) }
         }
     };
 
@@ -103,7 +103,7 @@ pub fn cache_shizuku_bridge() {
 
 // --- small JNI helpers ---
 
-pub fn jstring_out(env: &JNIEnv, s: JString) -> Option<String> {
+pub fn jstring_out(env: &mut JNIEnv, s: JString) -> Option<String> {
     env.get_string(&s).ok().map(|s| s.into())
 }
 
@@ -135,8 +135,8 @@ pub fn start_foreground_service() {
     with_env(|env, _ctx| {
         let cls = app_class(env, "com.shizukurelay.RelayForegroundService")?;
         let app_ctx = match env.call_method(_ctx, "getApplicationContext", "()Landroid/content/Context;", &[]) {
-            Ok(v) => v.l().unwrap_or_else(|_| _ctx.clone()),
-            Err(_) => _ctx.clone(),
+            Ok(v) => v.l().unwrap_or_else(|_| unsafe { JObject::from_raw(_ctx.as_raw()) }),
+            Err(_) => unsafe { JObject::from_raw(_ctx.as_raw()) },
         };
         env.call_static_method(cls, "start", "(Landroid/content/Context;)V", &[JValue::Object(&app_ctx)])?;
         Ok(())
@@ -148,8 +148,8 @@ pub fn stop_foreground_service() {
     with_env(|env, _ctx| {
         let cls = app_class(env, "com.shizukurelay.RelayForegroundService")?;
         let app_ctx = match env.call_method(_ctx, "getApplicationContext", "()Landroid/content/Context;", &[]) {
-            Ok(v) => v.l().unwrap_or_else(|_| _ctx.clone()),
-            Err(_) => _ctx.clone(),
+            Ok(v) => v.l().unwrap_or_else(|_| unsafe { JObject::from_raw(_ctx.as_raw()) }),
+            Err(_) => unsafe { JObject::from_raw(_ctx.as_raw()) },
         };
         env.call_static_method(cls, "stop", "(Landroid/content/Context;)V", &[JValue::Object(&app_ctx)])?;
         Ok(())
@@ -161,8 +161,8 @@ pub fn update_service_status(text: &str) {
     with_env(|env, _ctx| {
         let cls = app_class(env, "com.shizukurelay.RelayForegroundService")?;
         let app_ctx = match env.call_method(_ctx, "getApplicationContext", "()Landroid/content/Context;", &[]) {
-            Ok(v) => v.l().unwrap_or_else(|_| _ctx.clone()),
-            Err(_) => _ctx.clone(),
+            Ok(v) => v.l().unwrap_or_else(|_| unsafe { JObject::from_raw(_ctx.as_raw()) }),
+            Err(_) => unsafe { JObject::from_raw(_ctx.as_raw()) },
         };
         let jt = env.new_string(text)?;
         env.call_static_method(

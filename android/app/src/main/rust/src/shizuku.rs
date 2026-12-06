@@ -146,7 +146,7 @@ pub fn exec_json(
             ],
         )?;
 
-        let out = jni_env.get_string(&jni::objects::JString::from(v.l()?))?.into();
+        let out: String = jni_env.get_string(&jni::objects::JString::from(v.l()?))?.into();
         Ok(out)
     });
 
