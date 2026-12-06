@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use axum::extract::State;use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::extract::State;
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::Form as AxumForm;
 
@@ -42,7 +43,10 @@ fn set_cookie(name: &str, value: &str, max_age: i64, http_only: bool) -> HeaderV
         "{name}={value}; Path=/; Max-Age={max_age}; SameSite=Strict{}",
         if http_only { "; HttpOnly" } else { "" }
     );
-    if std::env::var("COOKIE_SECURE").map(|v| v != "0").unwrap_or(true) {
+    if std::env::var("COOKIE_SECURE")
+        .map(|v| v != "0")
+        .unwrap_or(true)
+    {
         cookie.push_str("; Secure");
     }
     HeaderValue::from_str(&cookie).unwrap()
@@ -146,16 +150,17 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap) -> Res
         return Redirect::to("/dashboard/login").into_response();
     };
     let Some(csrf) = valid_dash_session(&state, &sid) else {
-        return redirect_with_cookie(
-            "/dashboard/login",
-            vec![clear_cookie(COOKIE_SID)],
-        );
+        return redirect_with_cookie("/dashboard/login", vec![clear_cookie(COOKIE_SID)]);
     };
 
     let body = {
         let d = state.data.lock().unwrap();
         let online = d.devices.values().filter(|dev| dev.online).count();
-        let busy = d.devices.values().filter(|dev| dev.busy_token.is_some()).count();
+        let busy = d
+            .devices
+            .values()
+            .filter(|dev| dev.busy_token.is_some())
+            .count();
         let mut device_rows = String::new();
         let mut devices: Vec<_> = d.devices.values().collect();
         devices.sort_by(|a, b| a.name.cmp(&b.name));
@@ -172,7 +177,9 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap) -> Res
             ));
         }
         if device_rows.is_empty() {
-            device_rows.push_str("<tr><td colspan=\"6\" class=\"empty\">No device has connected yet.</td></tr>");
+            device_rows.push_str(
+                "<tr><td colspan=\"6\" class=\"empty\">No device has connected yet.</td></tr>",
+            );
         }
 
         let mut command_rows = String::new();
@@ -188,7 +195,9 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap) -> Res
             ));
         }
         if command_rows.is_empty() {
-            command_rows.push_str("<tr><td colspan=\"6\" class=\"empty\">No commands in this process.</td></tr>");
+            command_rows.push_str(
+                "<tr><td colspan=\"6\" class=\"empty\">No commands in this process.</td></tr>",
+            );
         }
 
         let mut audit_rows = String::new();
@@ -203,7 +212,8 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap) -> Res
             ));
         }
         if audit_rows.is_empty() {
-            audit_rows.push_str("<tr><td colspan=\"5\" class=\"empty\">Audit ring is empty.</td></tr>");
+            audit_rows
+                .push_str("<tr><td colspan=\"5\" class=\"empty\">Audit ring is empty.</td></tr>");
         }
 
         let mut session_rows = String::new();
@@ -217,7 +227,8 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap) -> Res
             ));
         }
         if session_rows.is_empty() {
-            session_rows.push_str("<tr><td colspan=\"3\" class=\"empty\">No MCP session.</td></tr>");
+            session_rows
+                .push_str("<tr><td colspan=\"3\" class=\"empty\">No MCP session.</td></tr>");
         }
 
         (
@@ -231,7 +242,8 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap) -> Res
             d.pending.len(),
         )
     };
-    let (device_rows, command_rows, audit_rows, session_rows, online, busy, sessions, pending) = body;
+    let (device_rows, command_rows, audit_rows, session_rows, online, busy, sessions, pending) =
+        body;
     let page = include_str!("web/dashboard.html")
         .replace("{{DEVICE_ROWS}}", &device_rows)
         .replace("{{COMMAND_ROWS}}", &command_rows)
@@ -274,10 +286,7 @@ pub async fn logout(
 
 pub async fn css() -> Response {
     let mut res = (
-        [(
-            axum::http::header::CONTENT_TYPE,
-            "text/css; charset=utf-8",
-        )],
+        [(axum::http::header::CONTENT_TYPE, "text/css; charset=utf-8")],
         include_str!("web/style.css"),
     )
         .into_response();

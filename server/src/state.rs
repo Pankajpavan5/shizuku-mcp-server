@@ -97,7 +97,9 @@ impl Config {
             .and_then(|v| v.parse::<u64>().ok())
             .unwrap_or(120_000);
         if host_window_ms < 7_000 {
-            return Err("HOST_WINDOW_MS below 7000: launch is blocked by the host-window gate".into());
+            return Err(
+                "HOST_WINDOW_MS below 7000: launch is blocked by the host-window gate".into(),
+            );
         }
         let port = std::env::var("PORT")
             .ok()

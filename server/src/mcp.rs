@@ -23,7 +23,8 @@ fn json_response(value: Value, session: Option<String>) -> Response {
     let mut res = Json(value).into_response();
     if let Some(sid) = session {
         if let Ok(value) = HeaderValue::from_str(&sid) {
-            res.headers_mut().insert(HeaderName::from_static("mcp-session-id"), value);
+            res.headers_mut()
+                .insert(HeaderName::from_static("mcp-session-id"), value);
         }
     }
     res
@@ -37,11 +38,7 @@ fn rpc_err(id: Value, code: i64, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
-pub async fn mcp_post(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Response {
+pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: Bytes) -> Response {
     let Some(token) = bearer(&headers) else {
         state.audit("auth", "", "", "AUTH", "mcp: missing bearer");
         return (StatusCode::UNAUTHORIZED, "missing mcp token").into_response();
@@ -111,7 +108,10 @@ pub async fn mcp_post(
         }
         "tools/call" => {
             let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
-            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             match call_tool(&state, &sid, name, &args).await {
                 Ok(result) => json_response(rpc_ok(id, result), None),
                 Err(e) if e.code == "INVALID_ARGUMENT" => json_response(
@@ -134,10 +134,7 @@ pub async fn mcp_delete(State(state): State<AppState>, headers: HeaderMap) -> Re
         state.audit("auth", "", "", "AUTH", "mcp delete: bad token");
         return (StatusCode::UNAUTHORIZED, "bad mcp token").into_response();
     }
-    if let Some(sid) = headers
-        .get(SESSION_HEADER)
-        .and_then(|v| v.to_str().ok())
-    {
+    if let Some(sid) = headers.get(SESSION_HEADER).and_then(|v| v.to_str().ok()) {
         state.data.lock().unwrap().mcp_sessions.remove(sid);
     }
     StatusCode::OK.into_response()
@@ -206,19 +203,11 @@ fn tool_definitions() -> Value {
     ])
 }
 
-async fn call_tool(
-    state: &AppState,
-    sid: &str,
-    name: &str,
-    args: &Value,
-) -> ApiResult<Value> {
+async fn call_tool(state: &AppState, sid: &str, name: &str, args: &Value) -> ApiResult<Value> {
     match name {
         "devices" => {
             let d = state.data.lock().unwrap();
-            let selected = d
-                .mcp_sessions
-                .get(sid)
-                .and_then(|s| s.selected.clone());
+            let selected = d.mcp_sessions.get(sid).and_then(|s| s.selected.clone());
             let mut list: Vec<Value> = d
                 .devices
                 .values()
@@ -242,7 +231,8 @@ async fn call_tool(
             Ok(text_result(&json!({"devices": list}).to_string()))
         }
         "device_info" => {
-            let device_id = resolve_device(state, sid, args.get("device").and_then(|v| v.as_str()))?;
+            let device_id =
+                resolve_device(state, sid, args.get("device").and_then(|v| v.as_str()))?;
             let d = state.data.lock().unwrap();
             let dev = d
                 .devices
@@ -295,20 +285,19 @@ async fn call_tool(
                     ));
                 }
             }
-            let device_id = resolve_device(state, sid, args.get("device").and_then(|v| v.as_str()))?;
+            let device_id =
+                resolve_device(state, sid, args.get("device").and_then(|v| v.as_str()))?;
             let requested = args.get("timeout_ms").and_then(|v| v.as_u64());
             let result = dispatch(state, &device_id, "run", Some(command), requested).await?;
-            let code = result
-                .get("code")
-                .and_then(|v| v.as_str())
-                .unwrap_or("OK");
+            let code = result.get("code").and_then(|v| v.as_str()).unwrap_or("OK");
             Ok(json!({
                 "content": [{"type": "text", "text": result.to_string()}],
                 "isError": code == "COMMAND_TIMEOUT" || code == "OUTCOME_UNKNOWN"
             }))
         }
         "screenshot" => {
-            let device_id = resolve_device(state, sid, args.get("device").and_then(|v| v.as_str()))?;
+            let device_id =
+                resolve_device(state, sid, args.get("device").and_then(|v| v.as_str()))?;
             let result = dispatch(state, &device_id, "screenshot", None, Some(15_000)).await?;
             let png = result
                 .get("png_base64")
@@ -496,14 +485,26 @@ async fn dispatch(
             state.audit("run", device_id, &request_id, "RATE_LIMITED", "30/min");
             return Err(ApiError::new("RATE_LIMITED", "30 run calls per minute"));
         }
-        state.audit("run", device_id, &request_id, "DEVICE_OFFLINE", "link closed");
+        state.audit(
+            "run",
+            device_id,
+            &request_id,
+            "DEVICE_OFFLINE",
+            "link closed",
+        );
         return Err(ApiError::new("DEVICE_OFFLINE", "device link is closed"));
     };
 
     if sender.send(crate::state::RelayOut::Text(frame)).is_err() {
         state.data.lock().unwrap().pending.remove(&request_id);
         state.release_slot(device_id, &request_id);
-        state.audit("run", device_id, &request_id, "DEVICE_OFFLINE", "send failed");
+        state.audit(
+            "run",
+            device_id,
+            &request_id,
+            "DEVICE_OFFLINE",
+            "send failed",
+        );
         return Err(ApiError::new("DEVICE_OFFLINE", "device link is closed"));
     }
 
@@ -512,13 +513,7 @@ async fn dispatch(
     let outcome = tokio::time::timeout(wait, rx).await;
 
     let finish = |code: &str, state: &AppState| {
-        state.record_command(
-            device_id,
-            &request_id,
-            tool,
-            code,
-            now_ms() - started,
-        );
+        state.record_command(device_id, &request_id, tool, code, now_ms() - started);
         state.audit("run", device_id, &request_id, code, tool);
     };
 
@@ -564,13 +559,19 @@ async fn dispatch(
                 deadline_ms,
             );
             finish("OUTCOME_UNKNOWN", state);
-            Err(ApiError::new("OUTCOME_UNKNOWN", "device disconnected after dispatch"))
+            Err(ApiError::new(
+                "OUTCOME_UNKNOWN",
+                "device disconnected after dispatch",
+            ))
         }
         Ok(Err(_)) | Err(_) => {
             state.data.lock().unwrap().pending.remove(&request_id);
             state.release_slot(device_id, &request_id);
             finish("OUTCOME_UNKNOWN", state);
-            Err(ApiError::new("OUTCOME_UNKNOWN", "no response before the deadline"))
+            Err(ApiError::new(
+                "OUTCOME_UNKNOWN",
+                "no response before the deadline",
+            ))
         }
     }
 }

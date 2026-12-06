@@ -67,10 +67,9 @@ async fn fake_relay_run_roundtrip() {
 
     // 1. Device connects and registers.
     let mut request = format!("ws://{addr}/relay").into_client_request().unwrap();
-    request.headers_mut().insert(
-        "authorization",
-        format!("Bearer {RELAY}").parse().unwrap(),
-    );
+    request
+        .headers_mut()
+        .insert("authorization", format!("Bearer {RELAY}").parse().unwrap());
     let (mut ws, _) = tokio_tungstenite::connect_async(request).await.unwrap();
     ws.send(Message::Text(
         json!({
@@ -135,7 +134,9 @@ async fn fake_relay_run_roundtrip() {
                     }
                 }
             });
-            ws.send(Message::Text(response.to_string().into())).await.unwrap();
+            ws.send(Message::Text(response.to_string().into()))
+                .await
+                .unwrap();
             break;
         }
     });
@@ -253,10 +254,9 @@ async fn partial_timeout_output_is_returned_and_capped() {
     let client = reqwest::Client::new();
 
     let mut request = format!("ws://{addr}/relay").into_client_request().unwrap();
-    request.headers_mut().insert(
-        "authorization",
-        format!("Bearer {RELAY}").parse().unwrap(),
-    );
+    request
+        .headers_mut()
+        .insert("authorization", format!("Bearer {RELAY}").parse().unwrap());
     let (mut ws, _) = tokio_tungstenite::connect_async(request).await.unwrap();
     ws.send(Message::Text(
         json!({
@@ -307,7 +307,9 @@ async fn partial_timeout_output_is_returned_and_capped() {
                     }
                 }
             });
-            ws.send(Message::Text(response.to_string().into())).await.unwrap();
+            ws.send(Message::Text(response.to_string().into()))
+                .await
+                .unwrap();
             break;
         }
     });
@@ -348,7 +350,11 @@ async fn partial_timeout_output_is_returned_and_capped() {
     let run: Value = serde_json::from_str(text).unwrap();
     assert_eq!(run["code"], "COMMAND_TIMEOUT");
     let stdout = run["stdout"].as_str().unwrap();
-    assert_eq!(stdout.len(), 65_536, "stdout must be capped including marker");
+    assert_eq!(
+        stdout.len(),
+        65_536,
+        "stdout must be capped including marker"
+    );
     assert!(stdout.ends_with("[truncated by gateway]"));
     assert_eq!(run["truncated"], true);
 

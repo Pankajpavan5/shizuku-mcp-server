@@ -114,7 +114,8 @@ async fn relay_loop(state: AppState, mut socket: WebSocket) {
         }
     };
 
-    let payload: RegisterPayload = serde_json::from_value(register.payload.clone()).unwrap_or_default();
+    let payload: RegisterPayload =
+        serde_json::from_value(register.payload.clone()).unwrap_or_default();
     if payload.device_id.trim().is_empty() || payload.protocol != PROTOCOL {
         close(&mut socket, 1008, "bad register").await;
         return;
@@ -310,7 +311,13 @@ fn route_response(state: &AppState, device_id: &str, payload: Value) {
         .unwrap_or("")
         .to_string();
     if request_id.is_empty() {
-        state.audit("protocol", device_id, "", "PROTOCOL", "response without request_id");
+        state.audit(
+            "protocol",
+            device_id,
+            "",
+            "PROTOCOL",
+            "response without request_id",
+        );
         return;
     }
     let pending = state.data.lock().unwrap().pending.remove(&request_id);
@@ -320,20 +327,33 @@ fn route_response(state: &AppState, device_id: &str, payload: Value) {
         }
         Some(p) => {
             // Put it back: the response belongs to another device.
-            state.data.lock().unwrap().pending.insert(request_id.clone(), p);
-            state.audit("protocol", device_id, &request_id, "PROTOCOL", "stale response");
+            state
+                .data
+                .lock()
+                .unwrap()
+                .pending
+                .insert(request_id.clone(), p);
+            state.audit(
+                "protocol",
+                device_id,
+                &request_id,
+                "PROTOCOL",
+                "stale response",
+            );
         }
         None => {
-            state.audit("protocol", device_id, &request_id, "PROTOCOL", "unknown response");
+            state.audit(
+                "protocol",
+                device_id,
+                &request_id,
+                "PROTOCOL",
+                "unknown response",
+            );
         }
     }
 }
 
-fn mark_offline(
-    state: &AppState,
-    device_id: &str,
-    link_id: &str,
-) -> Vec<PendingRef> {
+fn mark_offline(state: &AppState, device_id: &str, link_id: &str) -> Vec<PendingRef> {
     let mut d = state.data.lock().unwrap();
     let mut events = Vec::new();
     // Only this link's teardown may mark the device offline and clear the
@@ -379,7 +399,12 @@ pub fn spawn_release(state: AppState, device_id: String, token: String, deadline
 }
 
 /// Build the request frame the device receives.
-pub fn request_frame(request_id: &str, tool: &str, command: Option<&str>, timeout_ms: u64) -> String {
+pub fn request_frame(
+    request_id: &str,
+    tool: &str,
+    command: Option<&str>,
+    timeout_ms: u64,
+) -> String {
     let payload = match tool {
         "run" => json!({
             "request_id": request_id,

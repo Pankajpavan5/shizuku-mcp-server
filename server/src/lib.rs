@@ -87,9 +87,7 @@ pub fn app(state: AppState) -> Router {
         .route("/version", get(version))
         .route(
             "/mcp",
-            post(mcp::mcp_post)
-                .get(mcp_get)
-                .delete(mcp::mcp_delete),
+            post(mcp::mcp_post).get(mcp_get).delete(mcp::mcp_delete),
         )
         .route("/relay", get(relay::relay_upgrade))
         .route("/dashboard", get(dashboard::dashboard))
