@@ -566,7 +566,10 @@ async fn protocol_version_header_is_validated() {
         .post(format!("http://{addr}/mcp"))
         .bearer_auth(MCP)
         .header("mcp-session-id", &sid)
-        .header("mcp-protocol-version", HeaderValue::from_bytes(b"\xff").unwrap())
+        .header(
+            "mcp-protocol-version",
+            HeaderValue::from_bytes(b"\xff").unwrap(),
+        )
         .send()
         .await
         .unwrap();
