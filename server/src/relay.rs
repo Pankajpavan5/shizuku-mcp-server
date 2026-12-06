@@ -63,6 +63,7 @@ pub async fn relay_upgrade(
         return (StatusCode::UNAUTHORIZED, "bad relay token").into_response();
     }
     ws.max_message_size(2 * 1024 * 1024)
+        .max_frame_size(2 * 1024 * 1024)
         .on_upgrade(move |socket| relay_loop(state, socket))
 }
 

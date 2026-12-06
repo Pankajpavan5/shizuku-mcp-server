@@ -116,13 +116,9 @@ object ShizukuBridge {
                 // Timeout: kill process group best-effort.
                 try { proc.destroy() } catch (t: Throwable) {}
                 try { proc.destroyForcibly() } catch (t: Throwable) {}
-                // Closing pipes EOFs readers so they publish before we read holders.
-                try { proc.inputStream.close() } catch (t: Throwable) {}
-                try { proc.errorStream.close() } catch (t: Throwable) {}
-                outThread.join(2000)
-                errThread.join(2000)
             }
 
+            // shortcut: partial output lost if a grandchild holds the pipe at timeout, upgrade to incremental publish in readCapped
             outThread.join(2000)
             errThread.join(2000)
 

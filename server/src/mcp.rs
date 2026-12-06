@@ -42,11 +42,14 @@ fn rpc_err(id: Value, code: i64, message: &str) -> Value {
 
 // Absent Origin is fine for non-browser clients; configured base is the allowlist.
 pub(crate) fn origin_allowed(headers: &HeaderMap, base: &str) -> bool {
-    let Some(origin) = headers.get("origin").and_then(|v| v.to_str().ok()) else {
+    let Some(origin) = headers.get("origin") else {
         return true;
     };
     let base = base.trim_end_matches('/');
-    base.is_empty() || origin.trim_end_matches('/') == base
+    origin
+        .to_str()
+        .map(|o| base.is_empty() || o.trim_end_matches('/') == base)
+        .unwrap_or(false)
 }
 
 fn cap_sessions(sessions: &mut HashMap<String, McpSession>) {
@@ -120,6 +123,11 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
     let method = request.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let params = request.get("params").cloned().unwrap_or(Value::Null);
 
+    if method.is_empty()
+        && (request.get("result").is_some() || request.get("error").is_some())
+    {
+        return StatusCode::ACCEPTED.into_response();
+    }
     if request.get("jsonrpc").and_then(|v| v.as_str()) != Some("2.0") || method.is_empty() {
         return json_response(rpc_err(id, -32600, "invalid request"), None);
     }
@@ -176,6 +184,19 @@ pub async fn mcp_post(State(state): State<AppState>, headers: HeaderMap, body: B
             Json(rpc_err(id, -32001, "AUTH: session expired")),
         )
             .into_response();
+    }
+    if let Some(version) = headers
+        .get("mcp-protocol-version")
+        .and_then(|v| v.to_str().ok())
+    {
+        // Keep 2025-03-26 for clients that negotiated the old advertisement.
+        if version != "2025-06-18" && version != "2025-03-26" {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(rpc_err(id, -32600, "unsupported protocol version")),
+            )
+                .into_response();
+        }
     }
 
     match method {
@@ -735,6 +756,8 @@ mod tests {
         assert!(origin_allowed(&headers, "https://gw.example.com/"));
         assert!(origin_allowed(&headers, ""));
         assert!(!origin_allowed(&headers, "https://evil.example"));
+        headers.insert("origin", HeaderValue::from_bytes(b"\xff").unwrap());
+        assert!(!origin_allowed(&headers, ""));
     }
 
     #[test]

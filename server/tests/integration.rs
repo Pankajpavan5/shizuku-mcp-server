@@ -525,3 +525,63 @@ async fn origin_check_covers_all_mcp_methods() {
     }
     handle.abort();
 }
+
+#[tokio::test]
+async fn protocol_version_header_is_validated() {
+    let (addr, _state, handle) = start().await;
+    let client = reqwest::Client::new();
+    let init = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .json(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}))
+        .send()
+        .await
+        .unwrap();
+    let sid = init
+        .headers()
+        .get("mcp-session-id")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+
+    let bad = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .header("mcp-session-id", &sid)
+        .header("mcp-protocol-version", "1999-01-01")
+        .json(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad.status(), reqwest::StatusCode::BAD_REQUEST);
+    let body: Value = bad.json().await.unwrap();
+    assert_eq!(body["error"]["message"], json!("unsupported protocol version"));
+
+    let good = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .header("mcp-session-id", &sid)
+        .header("mcp-protocol-version", "2025-06-18")
+        .json(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(good.status(), reqwest::StatusCode::OK);
+    handle.abort();
+}
+
+#[tokio::test]
+async fn response_notifications_get_accepted() {
+    let (addr, _state, handle) = start().await;
+    let client = reqwest::Client::new();
+    let res = client
+        .post(format!("http://{addr}/mcp"))
+        .bearer_auth(MCP)
+        .json(&json!({"jsonrpc":"2.0","id":1,"result":{}}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), reqwest::StatusCode::ACCEPTED);
+    handle.abort();
+}
