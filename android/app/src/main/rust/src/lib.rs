@@ -93,7 +93,7 @@ impl AndroidRelayApp {
             .expect("a GL config");
 
         let raw_window = window.window_handle().expect("window handle").as_raw();
-        let (w, h) = window.inner_size().into();
+        let (w, h): (u32, u32) = window.inner_size().into();
         let (nw, nh) = (
             NonZeroU32::new(w.max(1)).unwrap(),
             NonZeroU32::new(h.max(1)).unwrap(),
