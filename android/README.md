@@ -167,11 +167,12 @@ Shizuku policy, persistence) are in Rust.
 - `application android:allowBackup="false"`, `android:usesCleartextTraffic="false"`.
 - `MainActivity` `NativeActivity`, `android:exported="true"`, `MAIN`/`LAUNCHER`.
 - `RelayForegroundService` `foregroundServiceType="specialUse"` +
-  `<property android:name="android.app.PROPERTY_FOREGROUND_SERVICE_TYPE"
-  android:value="specialUse"/>`, not exported.
+  `<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+  android:value="device relay: keeps an outbound WebSocket to the user's gateway"/>`, not exported.
 - `rikka.shizuku.ShizukuProvider` (13.1.5) authorities `${applicationId}.shizuku`.
-- No cleartext. `wss://` recommended; `ws://` only if your server allows it
-  (app sets no cleartext exemption; Android blocks cleartext regardless).
+- `wss://` required. `relay_url` rejects plain `ws://` except exact loopback
+  hosts (`127.0.0.1`, `localhost`, `::1`); the bearer token never crosses
+  cleartext to a remote host.
 
 ---
 
@@ -264,7 +265,8 @@ android/
 ## UNVERIFIED assumptions
 
 **No Android device, Shizuku install, or ADB here. The APK compiles in CI
-(run `47650332957`) but has not been executed on a device.**
+(see `WORKFLOW.md`
+for current run ids) but has not been executed on a device.**
 The following are written to pinned APIs from memory and need on-device
 verification:
 

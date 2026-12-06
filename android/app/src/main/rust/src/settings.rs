@@ -110,9 +110,7 @@ pub fn relay_url(raw: &str) -> Option<String> {
     // TLS only, except loopback for local testing. The relay bearer token must
     // never cross a cleartext network.
     let is_tls = t.starts_with("wss://");
-    let is_loopback = t.starts_with("ws://127.0.0.1")
-        || t.starts_with("ws://localhost")
-        || t.starts_with("ws://[::1]");
+    let is_loopback = is_loopback_ws(t);
     if !is_tls && !is_loopback {
         return None;
     }
@@ -122,5 +120,54 @@ pub fn relay_url(raw: &str) -> Option<String> {
     } else {
         // append /relay if path empty or not already /relay
         Some(format!("{trimmed}/relay"))
+    }
+}
+
+/// True only for `ws://` URLs whose authority host is exactly a loopback host
+/// (`127.0.0.1`, `localhost`, `::1`). Parses the authority instead of
+/// prefix-matching, so `ws://127.0.0.1.evil.example`, `ws://localhost@evil`
+/// and similar bypasses fail closed. Userinfo (`@`) is rejected outright.
+fn is_loopback_ws(t: &str) -> bool {
+    let Some(rest) = t.strip_prefix("ws://") else {
+        return false;
+    };
+    let authority = rest
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default();
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    let host = if let Some(end) = authority.strip_prefix('[').and_then(|a| a.find(']')) {
+        &authority[1..end + 1]
+    } else {
+        authority.split(':').next().unwrap_or_default()
+    };
+    matches!(host, "127.0.0.1" | "localhost" | "::1")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loopback_ws_exact_host_only() {
+        assert!(is_loopback_ws("ws://127.0.0.1:10000/relay"));
+        assert!(is_loopback_ws("ws://localhost/relay"));
+        assert!(is_loopback_ws("ws://[::1]:10000/relay"));
+        // Prefix bypasses from review must fail closed.
+        assert!(!is_loopback_ws("ws://127.0.0.1.evil.example/relay"));
+        assert!(!is_loopback_ws("ws://localhost.evil.example/relay"));
+        assert!(!is_loopback_ws("ws://127.0.0.1@evil.example/relay"));
+        assert!(!is_loopback_ws("ws://evil.example/relay"));
+        assert!(!is_loopback_ws("wss://127.0.0.1/relay"));
+    }
+
+    #[test]
+    fn relay_url_rejects_cleartext_non_loopback() {
+        assert_eq!(relay_url("ws://127.0.0.1.evil.example"), None);
+        assert_eq!(relay_url("ws://localhost@evil.example"), None);
+        assert!(relay_url("wss://gw.example.com").is_some());
+        assert!(relay_url("ws://localhost:10000").is_some());
     }
 }

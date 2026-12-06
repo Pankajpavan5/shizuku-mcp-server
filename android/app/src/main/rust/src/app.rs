@@ -268,7 +268,7 @@ impl RelayApp {
                         .hint_text("wss://host/relay")
                         .desired_width(f32::INFINITY),
                 );
-                ui.weak("Public relay endpoint; /relay appended if missing. No cleartext (ws:// only for localhost testing is not enabled).");
+                ui.weak("Public relay endpoint; /relay appended if missing. wss:// required (ws:// only for loopback localhost testing).");
 
                 ui.add_space(8.0);
 

@@ -1,4 +1,4 @@
-// Shizuku Relay — Gradle 8.5 + AGP 8.5. Repository config only; no logic.
+// Shizuku Relay — Gradle 8.7 + AGP 8.5. Repository config only; no logic.
 pluginManagement {
     repositories {
         google()

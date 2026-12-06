@@ -230,7 +230,8 @@ is read from the Actions page — this README does not assert it.
   winit/glutin EGL, Shizuku 13.1.5 signatures, JNI/classloader, screencap
   resize, process-group kill, ...).
 - `docs/PROTOCOL.md` documents close codes 1000/4001; server code sends 1008 for
-  protocol/keepalive failures and 4001 when a newer link replaces an old one.
+  protocol failures, 1011 for keepalive timeout, and 4001 when a newer link
+  replaces an old one.
   Normal closes may carry no custom code.
 - `Shizuku.newProcess` is private in Shizuku 13.1.5; `ShizukuBridge.kt` calls it
   through Java reflection. Re-check that reflection point on a Shizuku API bump.

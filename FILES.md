@@ -91,4 +91,4 @@ Walked from the real tree. Excludes `.git/`, `target/`, `build/`, `.gradle/`,
 | File | Purpose |
 |---|---|
 | `.github/workflows/server.yml` | `server` workflow: on push to `main`/PR touching `server/**` (or manual). Clippy, `cargo test --all-targets`, release build, `docker build -t shizuku-gateway:ci .`, cwd `server` |
-| `.github/workflows/android.yml` | `android` workflow: on push to `main` (paths `android/**`), tags `v*`, PRs touching `android/**`, or manual. JDK 17, Android SDK + NDK 26.3.11579264, cargo-ndk 3.5.4, `cargo ndk` for arm64-v8a + x86_64, Gradle 8.7 `assembleDebug`, uploads `shizuku-relay-debug-apk`; `release` job on `v*` tags publishes `app-debug.apk` via `softprops/action-gh-release@v2` |
+| `.github/workflows/android.yml` | `android` workflow: on push to `main` (paths `android/**`), tags `v*`, PRs touching `android/**`, or manual. JDK 17, Android SDK + NDK 26.3.11579264, cargo-ndk 3.5.4, `cargo ndk` for arm64-v8a + x86_64, Gradle 8.7 `assembleDebug`, uploads `shizuku-relay-debug-apk`; `release` job on `v*` tags publishes `shizuku-relay-<tag>-debug.apk` via `softprops/action-gh-release@v2` |

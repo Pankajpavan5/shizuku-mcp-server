@@ -222,7 +222,6 @@ Every change passes, in order:
    `cargo fmt --all -- --check` → `cargo clippy --all-targets -- -D warnings` →
    `cargo test --all-targets` →
    `cargo build --release` → `docker build -t shizuku-gateway:ci .`.
-   No formatting gate.
 2. **Android CI** (`.github/workflows/android.yml`, triggers on `android/**`):
    cargo-ndk 3.5.4 native build → Gradle 8.7 `assembleDebug` → artifact upload
    (fails if the APK is missing). Tag pushes additionally run the `release` job.
